@@ -1,8 +1,17 @@
 package com.Api;
 
+import com.AudioClasses.Queue;
+import com.AudioClasses.Queues;
+import com.AudioClasses.Song;
+import com.google.gson.Gson;
+
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+
 import net.dv8tion.jda.api.JDA;
 
 public class BotApi {
@@ -18,16 +27,34 @@ public class BotApi {
                 Socket clientSocket = serverSocket.accept();
                 ClientHandler clientHandler = new ClientHandler(clientSocket);
 
-                clientHandler.get("/api", (body, res) -> {
+                clientHandler.get("/api", (req, res) -> {
                     res.send("Hello from the API!");
                 });
 
-                clientHandler.get("/api/test", (body, res) -> {
+                clientHandler.get("/api/test", (req, res) -> {
                     res.status(404).send("Test error!");
                 });
 
-                clientHandler.get("/queue/:id", (req, res) -> {
-                    res.send("Param: " + req.params.get("id"));
+                clientHandler.get("/music/:guildid/queue", (req, res) -> {
+                    Queue queue = Queues.getQueue(req.params.get("guildid"));
+
+                    if (queue == null) {
+                        res.status(404).send("Queue not found!");
+                        return;
+                    }
+
+                    ArrayList<Song> songs = queue.getSongs();
+
+                    Gson gson = new Gson();
+
+                    Map<String, String> song = new HashMap<>();
+                    song.put("title", songs.get(0).getTitle());
+                    song.put("url", songs.get(0).getUrl());
+                    song.put("duration", String.valueOf(songs.get(0).getDuration()));
+
+                    String json = gson.toJson(song);
+
+                    res.send(json);
                 });
 
                 clientHandler.get("/queue/:id/:test", (req, res) -> {

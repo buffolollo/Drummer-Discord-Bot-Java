@@ -22,24 +22,37 @@ public class NowPlaying extends CommandExecutor {
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         Queue queue = Queues.getQueue(event.getGuild().getId());
 
-        // Get current song information
         Song currentSong = queue.getCurrentSong();
         String title = currentSong.getTitle();
         Member member = currentSong.getMember();
         String avatarUrl = member.getUser().getAvatarUrl();
         String thumbnail = currentSong.getThumbnail();
         int durationInSeconds = currentSong.getDuration();
+        int playbackDuration = queue.getAudioHandler().getPlayingTime();
 
         String durationFormatted = Utils.formatDuration(durationInSeconds);
+        String playbackFormatted = Utils.formatDuration(playbackDuration);
 
-        // Build the embed message
+        int progressBarLength = 20;
+        int progress = (int) ((double) playbackDuration / durationInSeconds * progressBarLength);
+        StringBuilder progressBar = new StringBuilder();
+        for (int i = 0; i < progressBarLength; i++) {
+            if (i < progress) {
+                progressBar.append("●");
+            } else {
+                progressBar.append("○");
+            }
+        }
+
         EmbedBuilder embed = new EmbedBuilder();
         embed.setTitle("Now Playing 🎶");
         embed.setDescription(String.format("[%s](%s)", title, currentSong.getUrl()));
         embed.addField("Duration", durationFormatted, true);
+        embed.addField("Progress", playbackFormatted + " / " + durationFormatted, true);
+        embed.addField("Time Bar", progressBar.toString(), false);
         embed.setFooter("Requested by " + member.getUser().getName(), avatarUrl);
         embed.setThumbnail(thumbnail);
-        embed.setColor(Color.GREEN); // Spotify green color
+        embed.setColor(Color.GREEN);
 
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
     }

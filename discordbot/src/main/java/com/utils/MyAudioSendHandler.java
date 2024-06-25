@@ -25,16 +25,13 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
   private ExecutorService executorService = Executors.newSingleThreadExecutor();
   private Queue queue;
-  private final BlockingQueue<ByteBuffer> bufferQueue = new LinkedBlockingQueue<>(Integer.MAX_VALUE);
+  private final BlockingQueue<ByteBuffer> bufferQueue = new LinkedBlockingQueue<>(500);
   private final AtomicBoolean isPlaying = new AtomicBoolean(true);
   private final AtomicBoolean isPaused = new AtomicBoolean(false);
   private double volume = 1.0;
+  private long startTime;
   private Process ffmpegProcess;
   private Runnable onSongEndCallback;
-
-  public void onSongFinished(Runnable callback) {
-    this.onSongEndCallback = callback;
-  }
 
   public MyAudioSendHandler(Queue queue) throws IOException {
     System.out.println("MyAudioSendHandler created for queue: " + queue.getGuildId());
@@ -63,7 +60,40 @@ public class MyAudioSendHandler implements AudioSendHandler {
       try {
         InputStream inputStream = ffmpegProcess.getInputStream();
         byte[] buffer = new byte[AUDIO_FRAME_SIZE];
-        int bytesRead;
+        int bytesRead, i = 0;
+
+        while (isPlaying.get() && i < 5) {
+          bytesRead = inputStream.read(buffer);
+
+          if (bytesRead == -1) {
+            triggerSongEndEvent();
+            break;
+          }
+
+          while (bytesRead < AUDIO_FRAME_SIZE) {
+            int remainingBytes = AUDIO_FRAME_SIZE - bytesRead;
+            int readThisTime = Math.min(remainingBytes, buffer.length);
+            int totalBytesRead = bytesRead + inputStream.read(buffer, bytesRead, readThisTime);
+
+            if (totalBytesRead == -1) {
+              break;
+            }
+
+            bytesRead = totalBytesRead;
+          }
+
+          if (bytesRead < AUDIO_FRAME_SIZE) {
+            break;
+          }
+
+          ByteBuffer byteBuffer = ByteBuffer.wrap(buffer.clone());
+          byteBuffer.order(ByteOrder.BIG_ENDIAN);
+          bufferQueue.put(byteBuffer);
+
+          i++;
+        }
+
+        startTime = System.currentTimeMillis();
 
         while (isPlaying.get()) {
           bytesRead = inputStream.read(buffer);
@@ -90,7 +120,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
           }
 
           ByteBuffer byteBuffer = ByteBuffer.wrap(buffer.clone());
-          byteBuffer.order(ByteOrder.BIG_ENDIAN); // Set to match s16be
+          byteBuffer.order(ByteOrder.BIG_ENDIAN);
           bufferQueue.put(byteBuffer);
         }
 
@@ -208,6 +238,10 @@ public class MyAudioSendHandler implements AudioSendHandler {
   @Override
   public boolean isOpus() {
     return false;
+  }
+
+  public int getPlayingTime() {
+    return (int) ((System.currentTimeMillis() - startTime) / 1000);
   }
 
   public void setVolume(int volume) {
