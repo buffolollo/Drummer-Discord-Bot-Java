@@ -1,11 +1,10 @@
 package com.Commands;
 
-import java.awt.Color;
-
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
 import com.utils.CommandExecutor;
+import com.utils.SongType;
 import com.utils.Utils;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
@@ -23,10 +22,7 @@ public class NowPlaying extends CommandExecutor {
         Queue queue = Queues.getQueue(event.getGuild().getId());
 
         Song currentSong = queue.getCurrentSong();
-        String title = currentSong.getTitle();
-        Member member = currentSong.getMember();
-        String avatarUrl = member.getUser().getAvatarUrl();
-        String thumbnail = currentSong.getThumbnail();
+        Member member = currentSong.getRequested();
         int durationInSeconds = currentSong.getDuration();
         int playbackDuration = queue.getAudioHandler().getPlayingTime();
 
@@ -44,15 +40,20 @@ public class NowPlaying extends CommandExecutor {
             }
         }
 
-        EmbedBuilder embed = new EmbedBuilder();
-        embed.setTitle("Now Playing 🎶");
-        embed.setDescription(String.format("[%s](%s)", title, currentSong.getUrl()));
-        embed.addField("Duration", durationFormatted, true);
-        embed.addField("Progress", playbackFormatted + " / " + durationFormatted, true);
-        embed.addField("Time Bar", progressBar.toString(), false);
-        embed.setFooter("Requested by " + member.getUser().getName(), avatarUrl);
-        embed.setThumbnail(thumbnail);
-        embed.setColor(Color.GREEN);
+        EmbedBuilder embed = new EmbedBuilder()
+                .setAuthor("Now playing", "https://img.icons8.com/color/2x/rhombus-loader.gif")
+                .setThumbnail(currentSong.getThumbnail())
+                .setColor(0x006400)
+                .addField("Name", "[" + currentSong.getTitle() + "](" + currentSong.getUrl() + ")", false)
+                .addField("Requested by", member.getUser().getName(), false);
+
+        if (currentSong.getType() != SongType.Types.ATTACHMENT) {
+            embed.addField("Artist", currentSong.getChannelName(), false);
+            embed.addField("Views", String.valueOf(currentSong.getViews()), false);
+        }
+
+        embed.addField("Time", playbackFormatted + " / " + durationFormatted, false);
+        embed.addField("Progress", progressBar.toString(), false);
 
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
     }

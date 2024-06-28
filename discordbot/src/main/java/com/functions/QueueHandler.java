@@ -4,7 +4,9 @@ import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
 import com.AudioClasses.SongData;
-
+import com.utils.SongType;
+import com.utils.Utils;
+import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
@@ -35,11 +37,29 @@ public class QueueHandler {
         } else {
             queue.addSong(song);
 
-            if (playlist) {
-                return;
+            if (!playlist) {
+                sendEmbedSong(song, message, queue.getSongs().size() - 1);
             }
-
-            message.getChannel().sendMessage("Song: `" + song.getTitle() + "` **added to queue**").queue();
         }
+    }
+
+    private static void sendEmbedSong(Song song, MessageReceivedEvent message, int positionInQueue) {
+        EmbedBuilder embed = new EmbedBuilder()
+                .setFooter("Positioned " + positionInQueue + " in the queue")
+                .setColor(0x006400)
+                .setAuthor("The song was added to the queue", "https://img.icons8.com/color/2x/cd--v3.gif")
+                .setThumbnail(song.getThumbnail())
+                .addField("Name", song.getTitle(), false);
+
+        if (song.getType() == SongType.Types.ATTACHMENT) {
+            embed.addField("Attachment", "Yes", false);
+        } else {
+            embed.addField("Visual", String.valueOf(song.getViews()), false);
+            embed.addField("Length", Utils.formatDuration(song.getDuration()), false);
+        }
+
+        embed.addField("Requested by", song.getRequested().getUser().getName(), false);
+
+        message.getChannel().sendMessageEmbeds(embed.build()).queue();
     }
 }

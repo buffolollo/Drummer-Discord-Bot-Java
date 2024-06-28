@@ -1,5 +1,9 @@
 package com.utils;
 
+import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
+import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import net.dv8tion.jda.api.managers.AudioManager;
+
 public class Utils {
     public static String formatDuration(int durationInSeconds) {
         int hours = durationInSeconds / 3600;
@@ -12,5 +16,13 @@ public class Utils {
         } else {
             return String.format("%02d:%02d", minutes, seconds);
         }
+    }
+
+    public static void createVoiceConnection(MessageReceivedEvent message) {
+        AudioManager audioManager = message.getGuild().getAudioManager();
+
+        AudioChannel channel = message.getMember().getVoiceState().getChannel();
+
+        audioManager.openAudioConnection(channel);
     }
 }

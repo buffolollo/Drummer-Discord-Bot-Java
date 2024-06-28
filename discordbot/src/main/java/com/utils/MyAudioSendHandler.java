@@ -25,7 +25,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
   private ExecutorService executorService = Executors.newSingleThreadExecutor();
   private Queue queue;
-  private final BlockingQueue<ByteBuffer> bufferQueue = new LinkedBlockingQueue<>(500);
+  private final BlockingQueue<ByteBuffer> bufferQueue = new LinkedBlockingQueue<>();
   private final AtomicBoolean isPlaying = new AtomicBoolean(true);
   private final AtomicBoolean isPaused = new AtomicBoolean(false);
   private double volume = 1.0;
@@ -93,13 +93,20 @@ public class MyAudioSendHandler implements AudioSendHandler {
           i++;
         }
 
+        //
+
         startTime = System.currentTimeMillis();
+        queue.getMessage().getChannel()
+            .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
+
+        //
 
         while (isPlaying.get()) {
           bytesRead = inputStream.read(buffer);
 
           if (bytesRead == -1) {
             triggerSongEndEvent();
+            System.out.println("a) Song ended -1");
             break;
           }
 
@@ -116,17 +123,25 @@ public class MyAudioSendHandler implements AudioSendHandler {
           }
 
           if (bytesRead < AUDIO_FRAME_SIZE) {
+            System.out.println("b) Song ended -1");
             break;
           }
 
           ByteBuffer byteBuffer = ByteBuffer.wrap(buffer.clone());
           byteBuffer.order(ByteOrder.BIG_ENDIAN);
           bufferQueue.put(byteBuffer);
+
+          System.out
+              .println("Buffer added to queue: " + bufferQueue.size() + " remaining, " + bytesRead + " bytes read");
         }
+
+        System.out.println("Buffer added to queue: " + bufferQueue.size() + " remaining, ");
 
         while (!bufferQueue.isEmpty() && isPlaying.get()) {
           Thread.sleep(10);
         }
+
+        System.out.println("Buffer added to queue: " + bufferQueue.size() + " remaining, ");
 
         if (isPlaying.get()) {
           System.out.println("Song ended, skipping to next song");
@@ -174,7 +189,6 @@ public class MyAudioSendHandler implements AudioSendHandler {
         executorService.submit(new AudioProcessingThread());
         play();
 
-        queue.getMessage().getChannel().sendMessage("Now playing: " + nextSong.getTitle()).queue();
       } catch (IOException | InterruptedException e) {
         LOGGER.severe("Error while trying to play the audio, " + e.getMessage());
       }

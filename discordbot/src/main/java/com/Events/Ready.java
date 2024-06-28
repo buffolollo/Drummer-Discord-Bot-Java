@@ -10,11 +10,10 @@ public class Ready implements EventListener {
     @Override
     public void onEvent(GenericEvent event) {
         if (event instanceof ReadyEvent) {
-            System.out.println("API is ready!");
             System.out.println("Guilds in: " + event.getJDA().getGuilds().size());
             System.out.println(event.getJDA().getSelfUser().getName() + " Ready now!");
 
-            Activity activity = Activity.playing("Mangiare la mamma");
+            Activity activity = Activity.listening("high quality music!");
             event.getJDA().getPresence().setActivity(activity);
         }
         // throw new UnsupportedOperationException("Unimplemented method 'onEvent'");

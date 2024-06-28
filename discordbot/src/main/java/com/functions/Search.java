@@ -23,13 +23,16 @@ import net.dv8tion.jda.api.JDA;
 public class Search {
 
     public static void search(String query, JDA client, MessageReceivedEvent message) {
+        Resmessage.send(message, "🔎 **Searching** `" + query + "`");
+
+        // YOUTUBE URL
         if (Urls.isYouTubeURL(query)) {
 
             String videoId = Urls.extractVideoId(query);
 
             VideoInfo videoInfo = YoutubeUtils.getVideoInfo(videoId);
 
-            message.getChannel().sendMessage("Found video: " + videoInfo.details().title()).queue();
+            Resmessage.send(message, "**Found 🎧** `" + videoInfo.details().title() + "`");
 
             SongData songData = YoutubeUtils.createSongData(videoInfo);
 
@@ -45,11 +48,13 @@ public class Search {
             try {
                 songData = future.get();
 
+                Resmessage.send(message, "**Found 🎧** `" + songData.getTitle() + "`");
+
                 QueueHandler.handle(client, message, songData);
             } catch (InterruptedException | ExecutionException e) {
                 e.printStackTrace();
 
-                message.getChannel().sendMessage("Error processing attachment!").queue();
+                Resmessage.error(message, "Error processing attachment!");
             }
 
             // SPOTIFY TRACK
@@ -95,6 +100,14 @@ public class Search {
         } else {
 
             VideoInfo videoInfo = YoutubeUtils.searchSong(query);
+
+            if (videoInfo == null) {
+                Resmessage.error(message, "No results found!");
+
+                return;
+            }
+
+            Resmessage.send(message, "**Found 🎧** `" + videoInfo.details().title() + "`");
 
             SongData songData = YoutubeUtils.createSongData(videoInfo);
 

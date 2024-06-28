@@ -3,7 +3,6 @@ package com.functions;
 import java.io.IOException;
 
 import com.AudioClasses.Queue;
-import com.AudioClasses.Song;
 import com.utils.MyAudioSendHandler;
 
 import net.dv8tion.jda.api.JDA;
@@ -30,10 +29,6 @@ public class PlayStream {
         }
 
         audioManager.openAudioConnection(channel);
-
-        Song song = queue.getCurrentSong();
-
-        message.getChannel().sendMessage("Now playing: " + song.getTitle()).queue();
 
         queue.setAudioHandler(audioHandler);
 

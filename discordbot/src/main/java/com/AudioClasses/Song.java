@@ -30,6 +30,10 @@ public class Song {
         return title;
     }
 
+    public String getName() {
+        return title;
+    }
+
     public String getThumbnail() {
         return thumbnail;
     }
@@ -62,7 +66,7 @@ public class Song {
         return type;
     }
 
-    public Member getMember() {
+    public Member getRequested() {
         return member;
     }
 
