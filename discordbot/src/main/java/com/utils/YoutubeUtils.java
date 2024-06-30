@@ -67,8 +67,6 @@ public class YoutubeUtils {
     public static SongData createSongData(VideoInfo video) {
         VideoDetails info = video.details();
 
-        String streamUrl = getURLStream(video);
-
         String title = info.title();
         String thumbnail = info.thumbnails().get(info.thumbnails().size() - 1);
         String id = info.videoId();
@@ -78,12 +76,15 @@ public class YoutubeUtils {
         long views = info.viewCount();
         SongType.Types type = SongType.Types.YOUTUBE;
 
+        String streamUrl = getURLStream(video);
+
         SongData sd = new SongData(
                 title,
                 thumbnail,
                 id,
                 url,
-                channelName, streamUrl,
+                channelName,
+                streamUrl,
                 duration, views, type);
 
         return sd;

@@ -43,7 +43,7 @@ public class SongData {
         return channelName;
     }
 
-    public String getStreamUrl() {
+    public synchronized String getStreamUrl() {
         return streamUrl;
     }
 
