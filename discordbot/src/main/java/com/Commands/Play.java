@@ -4,17 +4,14 @@ import com.functions.Resmessage;
 import com.functions.Search;
 
 import com.github.kiulian.downloader.YoutubeDownloader;
-
-import com.utils.CommandExecutor;
+import com.utils.Command;
 import com.utils.Utils;
+import java.util.List;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
-public class Play extends CommandExecutor {
-    public Play() {
-        super.voice = true;
-    }
+public class Play implements Command {
 
     YoutubeDownloader downloader = new YoutubeDownloader();
 
@@ -37,5 +34,25 @@ public class Play extends CommandExecutor {
         String query = String.join(" ", args);
 
         Search.search(query, client, event);
+    }
+
+    @Override
+    public boolean needQueue() {
+        return false;
+    }
+
+    @Override
+    public boolean needVoice() {
+        return true;
+    }
+
+    @Override
+    public String getName() {
+        return "ppp";
+    }
+
+    @Override
+    public List<String> getAliases() {
+        return null;
     }
 }

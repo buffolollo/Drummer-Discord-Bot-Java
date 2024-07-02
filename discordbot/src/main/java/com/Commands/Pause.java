@@ -2,16 +2,12 @@ package com.Commands;
 
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
-import com.utils.CommandExecutor;
-
+import com.utils.Command;
+import java.util.List;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
-public class Pause extends CommandExecutor {
-    public Pause() {
-        super.voice = true;
-        super.queue = true;
-    }
+public class Pause implements Command {
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
@@ -24,5 +20,25 @@ public class Pause extends CommandExecutor {
 
             event.getChannel().sendMessage("Player paused!").queue();
         }
+    }
+
+    @Override
+    public boolean needQueue() {
+        return true;
+    }
+
+    @Override
+    public boolean needVoice() {
+        return true;
+    }
+
+    @Override
+    public String getName() {
+        return "pause";
+    }
+
+    @Override
+    public List<String> getAliases() {
+        return null;
     }
 }

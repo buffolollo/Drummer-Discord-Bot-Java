@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 
 public class Response {
     private Socket clientSocket;
@@ -21,14 +22,41 @@ public class Response {
     }
 
     public void send(String body) {
-        out.println("HTTP/1.1 " + status + " OK");
-        out.println("Content-Length: " + body.length());
+        // Determine content type based on the content
+        String contentType;
+        try {
+            JsonParser.parseString(body);
 
-        if (body.contains("<html>")) {
+            contentType = "application/json";
+        } catch (JsonSyntaxException e) {
+            if (body.contains("<html>")) {
+                contentType = "text/html";
+            } else {
+                contentType = "text/plain";
+            }
+        }
+
+        // Prepare HTTP response
+        out.println("HTTP/1.1 " + status + " OK");
+        out.println("Content-Length: " + body.getBytes(StandardCharsets.UTF_8).length);
+        out.println("Content-Type: " + contentType);
+
+        out.println();
+
+        out.println(body);
+
+        close();
+    }
+
+    public void send(String[] body) {
+        out.println("HTTP/1.1 " + status + " OK");
+        out.println("Content-Length: " + body.length);
+
+        if (body.toString().contains("<html>")) {
             out.println("Content-Type: text/html");
         } else {
             try {
-                JsonParser.parseString(body);
+                JsonParser.parseString(body.toString());
 
                 out.println("Content-Type: application/json");
             } catch (JsonSyntaxException e) {
@@ -37,7 +65,9 @@ public class Response {
         }
 
         out.println();
-        out.println(body);
+        for (String s : body) {
+            out.println(s);
+        }
 
         close();
     }

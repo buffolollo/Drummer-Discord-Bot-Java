@@ -1,15 +1,11 @@
 package com.Commands;
 
-import com.utils.CommandExecutor;
-
+import com.utils.Command;
+import java.util.List;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
-public class Ping extends CommandExecutor {
-    public Ping() {
-        super.voice = false;
-        super.queue = false;
-    }
+public class Ping implements Command {
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
@@ -26,5 +22,25 @@ public class Ping extends CommandExecutor {
             event.getChannel().sendMessage("Gateway ping: " + gatewayPing + "ms\nAPI ping: Failed\nLatency: Failed")
                     .queue();
         });
+    }
+
+    @Override
+    public boolean needQueue() {
+        return false;
+    }
+
+    @Override
+    public boolean needVoice() {
+        return false;
+    }
+
+    @Override
+    public String getName() {
+        return "ping";
+    }
+
+    @Override
+    public List<String> getAliases() {
+        return null;
     }
 }

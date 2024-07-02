@@ -3,19 +3,17 @@ package com.Commands;
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
-import com.utils.CommandExecutor;
+import com.utils.Command;
 import com.utils.SongType;
 import com.utils.Utils;
+import java.util.Arrays;
+import java.util.List;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
-public class NowPlaying extends CommandExecutor {
-    public NowPlaying() {
-        super.voice = true;
-        super.queue = true;
-    }
+public class NowPlaying implements Command {
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
@@ -56,5 +54,25 @@ public class NowPlaying extends CommandExecutor {
         embed.addField("Progress", progressBar.toString(), false);
 
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
+    }
+
+    @Override
+    public boolean needQueue() {
+        return true;
+    }
+
+    @Override
+    public boolean needVoice() {
+        return true;
+    }
+
+    @Override
+    public String getName() {
+        return "nowplaying";
+    }
+
+    @Override
+    public List<String> getAliases() {
+        return Arrays.asList("np");
     }
 }

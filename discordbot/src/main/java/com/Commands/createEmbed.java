@@ -1,19 +1,14 @@
 package com.Commands;
 
 import java.awt.Color;
-
-import com.utils.CommandExecutor;
+import java.util.List;
+import com.utils.Command;
 
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
-public class createEmbed extends CommandExecutor {
-    public createEmbed() {
-        super.queue = false;
-        super.voice = false;
-    }
-
+public class createEmbed implements Command {
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         EmbedBuilder embed = new EmbedBuilder();
@@ -27,5 +22,25 @@ public class createEmbed extends CommandExecutor {
         embed.setTimestamp(null);
 
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
+    }
+
+    @Override
+    public boolean needQueue() {
+        return false;
+    }
+
+    @Override
+    public boolean needVoice() {
+        return false;
+    }
+
+    @Override
+    public String getName() {
+        return "embed";
+    }
+
+    @Override
+    public List<String> getAliases() {
+        return null;
     }
 }

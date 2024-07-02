@@ -4,19 +4,15 @@ import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
 import java.awt.Color;
 import java.util.ArrayList;
-
+import java.util.List;
 import com.AudioClasses.Queue;
-import com.utils.CommandExecutor;
+import com.utils.Command;
 import com.utils.Utils;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
-public class QueueCmd extends CommandExecutor {
-    public QueueCmd() {
-        super.voice = true;
-        super.queue = true;
-    }
+public class QueueCmd implements Command {
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
@@ -82,5 +78,25 @@ public class QueueCmd extends CommandExecutor {
 
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
 
+    }
+
+    @Override
+    public boolean needQueue() {
+        return true;
+    }
+
+    @Override
+    public boolean needVoice() {
+        return true;
+    }
+
+    @Override
+    public String getName() {
+        return "queue";
+    }
+
+    @Override
+    public List<String> getAliases() {
+        return null;
     }
 }

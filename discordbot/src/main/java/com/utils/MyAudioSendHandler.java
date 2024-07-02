@@ -1,10 +1,8 @@
 package com.utils;
 
 import net.dv8tion.jda.api.audio.AudioSendHandler;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -21,10 +19,9 @@ public class MyAudioSendHandler implements AudioSendHandler {
   private final AtomicBoolean isPlaying = new AtomicBoolean(true);
   private final AtomicBoolean isPaused = new AtomicBoolean(false);
   private double volume = 1.0;
-  private long startTime;
+  private long startTime, pauseStartTime, totalPausedTime;
   private Process ffmpegProcess;
   private InputStream ffmpegInputStream;
-  private Runnable onSongEndCallback;
 
   public MyAudioSendHandler(Queue queue) throws IOException {
     System.out.println("MyAudioSendHandler created for queue: " + queue.getGuildId());
@@ -41,6 +38,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
         .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
 
     startTime = System.currentTimeMillis();
+    totalPausedTime = 0;
   }
 
   private void startFFmpegProcess() throws IOException {
@@ -94,22 +92,8 @@ public class MyAudioSendHandler implements AudioSendHandler {
     }
   }
 
-  private void triggerSongEndEvent() {
-    if (onSongEndCallback != null) {
-      onSongEndCallback.run();
-    }
-  }
-
   public boolean canProvide() {
     return !isPaused.get() && isPlaying.get();
-  }
-
-  public void pause() {
-    isPaused.set(true);
-  }
-
-  public void resume() {
-    isPaused.set(false);
   }
 
   @Override
@@ -150,8 +134,27 @@ public class MyAudioSendHandler implements AudioSendHandler {
     return false;
   }
 
+  public void pause() {
+    if (isPaused.compareAndSet(false, true)) {
+      pauseStartTime = System.currentTimeMillis();
+    }
+  }
+
+  public void resume() {
+    if (isPaused.compareAndSet(true, false)) {
+      totalPausedTime += System.currentTimeMillis() - pauseStartTime;
+    }
+  }
+
   public int getPlayingTime() {
-    return (int) ((System.currentTimeMillis() - startTime) / 1000);
+    long currentTime = System.currentTimeMillis();
+    long effectivePlayingTime = currentTime - startTime - totalPausedTime;
+
+    if (isPaused.get()) {
+      effectivePlayingTime -= currentTime - pauseStartTime;
+    }
+
+    return (int) (effectivePlayingTime / 1000);
   }
 
   public void setVolume(int volume) {

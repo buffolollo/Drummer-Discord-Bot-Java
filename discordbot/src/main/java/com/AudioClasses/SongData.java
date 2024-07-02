@@ -2,6 +2,7 @@ package com.AudioClasses;
 
 import com.utils.SongType;
 import com.utils.SongType.Types;
+import java.util.Map;
 
 public class SongData {
     private String title, thumbnail, id, url, channelName, streamUrl;
@@ -57,5 +58,10 @@ public class SongData {
 
     public SongType.Types getType() {
         return type;
+    }
+
+    public Map<String, Object> toMap() {
+        return Map.of("title", title, "thumbnail", thumbnail, "id", id, "url", url, "channelName", channelName,
+                "duration", duration, "views", views, "type", type.toString());
     }
 }

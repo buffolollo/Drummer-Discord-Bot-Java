@@ -2,15 +2,10 @@ package com.Api;
 
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
-import com.AudioClasses.Song;
-import com.google.gson.Gson;
 
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
 
 import net.dv8tion.jda.api.JDA;
 
@@ -43,18 +38,7 @@ public class BotApi {
                         return;
                     }
 
-                    ArrayList<Song> songs = queue.getSongs();
-
-                    Gson gson = new Gson();
-
-                    Map<String, String> song = new HashMap<>();
-                    song.put("title", songs.get(0).getTitle());
-                    song.put("url", songs.get(0).getUrl());
-                    song.put("duration", String.valueOf(songs.get(0).getDuration()));
-
-                    String json = gson.toJson(song);
-
-                    res.send(json);
+                    res.send(queue.geSongJson());
                 });
 
                 clientHandler.get("/queue/:id/:test", (req, res) -> {

@@ -2,10 +2,9 @@
 package com.buffolollo;
 
 import com.Api.BotApi;
-import com.Events.Ready;
-
-import com.utils.EventsHandler;
-
+import com.utils.CommandHandler;
+import com.utils.EventHandler;
+import java.util.EnumSet;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -13,11 +12,11 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 public class Bot {
     public static void main(String[] agrs) throws InterruptedException {
         JDA jda = JDABuilder.createDefault("OTA5NTM2MDc2MDM5ODQ3OTU4.G6JYXF.vKBIlkuIu45Sq4OlMDFHh9pqrnrhBoRIjmEPW4")
-                .enableIntents(GatewayIntent.MESSAGE_CONTENT)
-                .addEventListeners(new Ready())
+                .enableIntents(EnumSet.allOf(GatewayIntent.class))
                 .build();
 
-        new EventsHandler(jda);
+        CommandHandler.registerCommands("com.Commands");
+        EventHandler.registerEvents(jda, "com.Events");
 
         jda.awaitReady();
 
