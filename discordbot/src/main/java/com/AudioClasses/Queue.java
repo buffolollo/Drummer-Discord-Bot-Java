@@ -3,15 +3,10 @@ package com.AudioClasses;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import com.google.gson.Gson;
 import com.utils.MyAudioSendHandler;
 
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
-import net.dv8tion.jda.api.managers.AudioManager;
 
 /**
  * Queue class to manage the queue of songs to be played
@@ -23,14 +18,10 @@ public class Queue {
     private MyAudioSendHandler audioHandler;
     private ArrayList<Song> songs = new ArrayList<>();
     private MessageReceivedEvent message;
-    private ScheduledExecutorService scheduler;
-    private ScheduledFuture<?> scheduledFuture;
 
     public Queue(String guildId, MessageReceivedEvent message) {
         this.guildId = guildId;
         this.message = message;
-
-        checkStartPlaying();
     }
 
     // Getters and Setters
@@ -70,10 +61,6 @@ public class Queue {
      */
 
     public void setVolume(int volume) {
-        if (volume < 0 || volume > 100) {
-            return;
-        }
-
         this.volume = volume;
 
         audioHandler.setVolume(volume);
@@ -165,18 +152,5 @@ public class Queue {
         } else {
             audioHandler.resume();
         }
-    }
-
-    public void checkStartPlaying() {
-        scheduler = Executors.newSingleThreadScheduledExecutor();
-
-        scheduledFuture = scheduler.scheduleAtFixedRate(() -> {
-            AudioManager audioManager = message.getGuild().getAudioManager();
-            if (audioManager.isConnected() && audioManager.getSendingHandler() != null) {
-                System.out.println("Bot started playing audio in voice channel");
-                // Cancel the scheduled task to avoid repeated prints
-                scheduledFuture.cancel(true);
-            }
-        }, 0, 500, TimeUnit.MILLISECONDS);
     }
 }

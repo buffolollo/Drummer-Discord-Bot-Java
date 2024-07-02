@@ -37,8 +37,8 @@ public class MyAudioSendHandler implements AudioSendHandler {
     queue.getMessage().getChannel()
         .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
 
-    startTime = System.currentTimeMillis();
     totalPausedTime = 0;
+    startTime = System.currentTimeMillis();
   }
 
   private void startFFmpegProcess() throws IOException {
@@ -60,12 +60,18 @@ public class MyAudioSendHandler implements AudioSendHandler {
         "-f", "s16be",
         "-ar", "48k",
         "-ac", "2",
-        "-acodec", "pcm_s16be",
         "-"
     };
 
-    ffmpegProcess = Runtime.getRuntime().exec(ffmpegCommand);
-    ffmpegInputStream = ffmpegProcess.getInputStream();
+    ProcessBuilder processBuilder = new ProcessBuilder(ffmpegCommand);
+
+    try {
+      ffmpegProcess = processBuilder.start();
+
+      ffmpegInputStream = ffmpegProcess.getInputStream();
+    } catch (IOException e) {
+      LOGGER.severe("Error while starting the FFmpeg process: " + e.getMessage());
+    }
   }
 
   public void skipSong() {
@@ -75,9 +81,9 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     if (nextSong != null) {
       try {
-        startFFmpegProcess();
-
         play();
+
+        startFFmpegProcess();
 
         onStartSong();
       } catch (IOException e) {

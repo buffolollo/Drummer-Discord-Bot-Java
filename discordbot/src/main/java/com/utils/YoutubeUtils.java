@@ -1,22 +1,32 @@
 package com.utils;
 
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 import java.util.List;
-
+import java.util.Optional;
 import com.AudioClasses.SongData;
 import com.github.kiulian.downloader.YoutubeDownloader;
 import com.github.kiulian.downloader.downloader.request.RequestSearchResult;
 import com.github.kiulian.downloader.downloader.request.RequestVideoInfo;
 import com.github.kiulian.downloader.downloader.response.Response;
-import com.github.kiulian.downloader.model.search.SearchResult;
 import com.github.kiulian.downloader.model.search.SearchResultVideoDetails;
 import com.github.kiulian.downloader.model.search.field.TypeField;
 import com.github.kiulian.downloader.model.videos.VideoDetails;
 import com.github.kiulian.downloader.model.videos.VideoInfo;
 import com.github.kiulian.downloader.model.videos.formats.AudioFormat;
 import com.github.kiulian.downloader.model.videos.quality.AudioQuality;
+import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
+import com.google.api.client.json.jackson2.JacksonFactory;
+import com.google.api.services.youtube.YouTube;
+import com.google.api.services.youtube.model.SearchListResponse;
+import com.google.api.services.youtube.model.SearchResult;
 
 public class YoutubeUtils {
-    private static YoutubeDownloader downloader = new YoutubeDownloader();
+    private static final String APPLICATION_NAME = "discord youtube searcher";
+    private static final JacksonFactory JSON_FACTORY = JacksonFactory.getDefaultInstance();
+    private static final String API_KEY = "REDACTED_YOUTUBE_API_KEY";
+
+    private static final YoutubeDownloader downloader = new YoutubeDownloader();
 
     public static VideoInfo getVideoInfo(String videoId) {
         RequestVideoInfo request = new RequestVideoInfo(videoId);
@@ -33,7 +43,8 @@ public class YoutubeUtils {
 
         for (AudioFormat format : audioFormats) {
             if (format.audioQuality().equals(AudioQuality.high)) {
-                bestAudioFormat = format; // Find the format with the highest quality
+                bestAudioFormat = format;
+
                 break;
             }
         }
@@ -42,26 +53,50 @@ public class YoutubeUtils {
     }
 
     public static VideoInfo searchSong(String query) {
-        RequestSearchResult request = new RequestSearchResult(query)
-                .type(TypeField.VIDEO);
+        try {
+            YouTube youtubeService = getService();
 
-        SearchResult result = downloader.search(request).data();
+            YouTube.Search.List request = youtubeService.search()
+                    .list("snippet")
+                    .setQ(query)
+                    .setMaxResults(1L)
+                    .setType("video")
+                    .setKey(API_KEY);
 
-        List<SearchResultVideoDetails> videos = result.videos();
+            SearchListResponse response = request.execute();
+            List<SearchResult> results = response.getItems();
 
-        if (videos.isEmpty()) {
+            if (results.isEmpty()) {
+                return null;
+            }
+
+            SearchResult result = results.get(0);
+
+            if (result == null) {
+                return null;
+            }
+
+            String id = result.getId().getVideoId();
+
+            VideoInfo videoInfo = getVideoInfo(id);
+
+            return videoInfo;
+        } catch (IOException | GeneralSecurityException e) {
+            System.err.println("Error searching song: " + e.getMessage());
+
+            e.printStackTrace();
+
             return null;
         }
+    }
 
-        SearchResultVideoDetails video = videos.get(0);
-
-        if (video == null) {
-            return null;
-        }
-
-        VideoInfo videoInfo = getVideoInfo(video.videoId());
-
-        return videoInfo;
+    private static YouTube getService() throws GeneralSecurityException, IOException {
+        return new YouTube.Builder(
+                GoogleNetHttpTransport.newTrustedTransport(),
+                JSON_FACTORY,
+                null)
+                .setApplicationName(APPLICATION_NAME)
+                .build();
     }
 
     public static SongData createSongData(VideoInfo video) {
