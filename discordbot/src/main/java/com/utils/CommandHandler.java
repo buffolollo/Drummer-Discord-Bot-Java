@@ -11,6 +11,7 @@ public class CommandHandler {
     public static void registerCommands(String packageName) {
         Reflections reflections = new Reflections(packageName);
         Set<Class<? extends Command>> commandClasses = reflections.getSubTypesOf(Command.class);
+        int i = 0;
 
         for (Class<? extends Command> commandClass : commandClasses) {
             try {
@@ -22,10 +23,14 @@ public class CommandHandler {
                         commands.put(alias.toLowerCase(), command);
                     }
                 }
+
+                i++;
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
+
+        System.out.println("Registered " + i + " commands.");
     }
 
     public static Command getCommand(String name) {

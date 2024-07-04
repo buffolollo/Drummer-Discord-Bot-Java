@@ -27,13 +27,18 @@ public class AttachmentUtils {
     }
 
     public static CompletableFuture<SongData> createSongData(String filePath) {
-        String command = "ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "
-                + filePath;
+        String[] command = {
+                "ffprobe",
+                "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                filePath
+        };
 
         return CompletableFuture.supplyAsync(() -> {
             try {
-                Process process = Runtime.getRuntime().exec(command);
-                process.waitFor();
+                Process process = new ProcessBuilder(command).start();
+                // process.waitFor();
 
                 Scanner s = new Scanner(process.getInputStream()).useDelimiter("\\A");
 
@@ -63,7 +68,7 @@ public class AttachmentUtils {
                         SongType.Types.ATTACHMENT);
 
                 return songData;
-            } catch (IOException | InterruptedException e) {
+            } catch (IOException e) {
                 e.printStackTrace();
 
                 return null;

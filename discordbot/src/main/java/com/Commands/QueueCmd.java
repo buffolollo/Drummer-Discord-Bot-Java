@@ -4,6 +4,7 @@ import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import com.AudioClasses.Queue;
 import com.utils.Command;
@@ -97,6 +98,6 @@ public class QueueCmd implements Command {
 
     @Override
     public List<String> getAliases() {
-        return null;
+        return Arrays.asList("q");
     }
 }

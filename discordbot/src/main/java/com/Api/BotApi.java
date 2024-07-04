@@ -31,7 +31,8 @@ public class BotApi {
                 });
 
                 clientHandler.get("/music/:guildid/queue", (req, res) -> {
-                    Queue queue = Queues.getQueue(req.params.get("guildid"));
+                    String guildId = req.params.get("guildid");
+                    Queue queue = Queues.getQueue(guildId);
 
                     if (queue == null) {
                         res.status(404).send("Queue not found!");

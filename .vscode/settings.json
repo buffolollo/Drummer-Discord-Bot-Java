@@ -1,4 +1,7 @@
 {
   "java.configuration.updateBuildConfiguration": "interactive",
-  "java.completion.importOrder": ["#"]
+  "java.completion.importOrder": [
+    "#"
+  ],
+  "java.compile.nullAnalysis.mode": "automatic"
 }

@@ -9,14 +9,18 @@ public class EventHandler {
     public static void registerEvents(JDA jda, String packageName) {
         Reflections reflections = new Reflections(packageName);
         Set<Class<? extends ListenerAdapter>> eventClasses = reflections.getSubTypesOf(ListenerAdapter.class);
+        int i = 0;
 
         for (Class<? extends ListenerAdapter> eventClass : eventClasses) {
             try {
                 ListenerAdapter eventHandler = eventClass.getDeclaredConstructor().newInstance();
                 jda.addEventListener(eventHandler);
+                i++;
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
+
+        System.out.println("Registered " + i + " events.");
     }
 }

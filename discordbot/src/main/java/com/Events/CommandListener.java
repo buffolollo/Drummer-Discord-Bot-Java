@@ -1,6 +1,7 @@
 package com.Events;
 
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
@@ -12,10 +13,12 @@ import com.utils.Command;
 import com.utils.CommandHandler;
 
 public class CommandListener extends ListenerAdapter {
-    private ExecutorService executorService = Executors.newFixedThreadPool(20);
+    private final static ExecutorService executorService = Executors.newFixedThreadPool(20);
 
     @Override
     public void onMessageReceived(MessageReceivedEvent event) {
+        JDA client = event.getJDA();
+
         try {
             if (event.getAuthor().isBot()) {
                 return;
@@ -44,6 +47,20 @@ public class CommandListener extends ListenerAdapter {
 
                         return;
                     }
+
+                    Member bot = event.getGuild().getMemberById(client.getSelfUser().getId());
+
+                    if (bot.getVoiceState().getChannel() != null) {
+                        if (!bot.getVoiceState().getChannel().equals(event.getMember().getVoiceState().getChannel())) {
+                            event.getChannel()
+                                    .sendMessage(
+                                            "**You must be in the same voice channel as me to use this command :x:**")
+                                    .queue();
+
+                            return;
+                        }
+                    }
+
                 }
 
                 if (command.needQueue()) {
@@ -72,7 +89,7 @@ public class CommandListener extends ListenerAdapter {
         } catch (Exception e) {
             e.printStackTrace();
 
-            event.getChannel().sendMessage("An error occurred while executing the command Thread.").queue();
+            event.getChannel().sendMessage("An error occurred while executing the command.").queue();
         }
 
     }
