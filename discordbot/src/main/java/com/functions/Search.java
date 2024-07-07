@@ -15,6 +15,7 @@ import se.michaelthelin.spotify.model_objects.specification.Track;
 import com.utils.SpotifyUtils;
 import com.utils.SpotifyUtils.SpotifyUrlType;
 import com.utils.Urls;
+import com.utils.Utils;
 import com.utils.YoutubeUtils;
 import com.utils.AttachmentUtils;
 
@@ -60,6 +61,34 @@ public class Search {
             // SPOTIFY TRACK
         } else if (SpotifyUtils.validateSpotifyUrl(query) == SpotifyUrlType.TRACK) {
 
+            Track track = SpotifyUtils.getTrack(query);
+
+            if (track == null) {
+                message.getChannel().sendMessage("No track found!").queue();
+
+                return;
+            }
+
+            String name = track.getName();
+            String channelName = String.join(", ",
+                    Arrays.stream(track.getArtists()).map(ArtistSimplified::getName).toArray(CharSequence[]::new));
+
+            String q = name + " " + channelName;
+
+            VideoInfo videoInfo = YoutubeUtils.searchSong(q);
+
+            if (videoInfo == null) {
+                Resmessage.error(message, "No results found!");
+
+                return;
+            }
+
+            Resmessage.send(message, "**Found 🎧** `" + videoInfo.details().title() + "`");
+
+            SongData songData = YoutubeUtils.createSongData(videoInfo);
+
+            QueueHandler.handle(client, message, songData);
+
             // SPOTIFY PLAYLIST
         } else if (SpotifyUtils.validateSpotifyUrl(query) == SpotifyUrlType.PLAYLIST) {
 
@@ -76,6 +105,10 @@ public class Search {
             PlaylistTrack[] tracks = playlist.getItems();
 
             for (PlaylistTrack track : tracks) {
+                if (!Utils.checkVoiceChannel(message)) {
+                    break;
+                }
+
                 Track t = (Track) track.getTrack();
 
                 String name = t.getName();

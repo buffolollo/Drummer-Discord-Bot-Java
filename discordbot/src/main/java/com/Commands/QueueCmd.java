@@ -2,13 +2,11 @@ package com.Commands;
 
 import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import com.AudioClasses.Queue;
 import com.utils.Command;
-import com.utils.Utils;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -53,16 +51,12 @@ public class QueueCmd implements Command {
 
         Song currentlyPlaying = queue.getCurrentSong();
 
+        StringBuilder songsBuilder = new StringBuilder();
         EmbedBuilder embed = new EmbedBuilder();
 
-        embed.setColor(Color.GREEN);
-        embed.setTitle("Music Queue for " + event.getGuild().getName());
-        embed.setDescription(
-                "**Currently Playing:**\n" + currentlyPlaying.getTitle() + " ("
-                        + Utils.formatDuration(currentlyPlaying.getDuration()) + ")");
+        embed.setColor(0x006400);
+        embed.setAuthor("Queue", "https://img.icons8.com/color/2x/rhombus-loader.gif");
         embed.setThumbnail(currentlyPlaying.getThumbnail());
-        embed.addField("Queue size", songsInQueue.size() + " songs", false);
-        embed.addField("Page " + currentPage + " of " + pageCount, "\u200B", false);
 
         int start = (currentPage - 1) * 10;
 
@@ -73,11 +67,18 @@ public class QueueCmd implements Command {
 
             Song song = songsInQueue.get(i);
 
-            embed.addField("[" + (i + 1) + "] " + song.getTitle(),
-                    "Duration: " + Utils.formatDuration(song.getDuration()), false);
+            songsBuilder.append(i + 1).append(".").append(" [").append(song.getTitle()).append("](")
+                    .append(song.getUrl()).append(")\n");
         }
 
-        event.getChannel().sendMessageEmbeds(embed.build()).queue();
+        embed.setDescription(
+                "Now Playing:\n[" + currentlyPlaying.getTitle() + "](" + currentlyPlaying.getUrl() + ")\n\nQueue:\n"
+                        + songsBuilder.toString());
+
+        event.getChannel()
+                .sendMessage("Songs: " + (queue.getSongs().size() - 1) + "\nPage: " + currentPage + " of " + pageCount)
+                .addEmbeds(embed.build())
+                .queue();
 
     }
 

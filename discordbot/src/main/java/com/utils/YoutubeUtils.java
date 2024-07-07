@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.List;
 import java.util.Optional;
+import okhttp3.Request;
 import com.AudioClasses.SongData;
 import com.github.kiulian.downloader.YoutubeDownloader;
 import com.github.kiulian.downloader.downloader.request.RequestSearchResult;
@@ -16,6 +17,7 @@ import com.github.kiulian.downloader.model.videos.VideoInfo;
 import com.github.kiulian.downloader.model.videos.formats.AudioFormat;
 import com.github.kiulian.downloader.model.videos.quality.AudioQuality;
 import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
+import com.google.api.client.googleapis.json.GoogleJsonResponseException;
 import com.google.api.client.json.jackson2.JacksonFactory;
 import com.google.api.services.youtube.YouTube;
 import com.google.api.services.youtube.model.SearchListResponse;
@@ -81,7 +83,41 @@ public class YoutubeUtils {
             VideoInfo videoInfo = getVideoInfo(id);
 
             return videoInfo;
-        } catch (IOException | GeneralSecurityException e) {
+        } catch (GoogleJsonResponseException e) {
+            if (e.getStatusCode() == 403 && e.getDetails().getErrors().stream()
+                    .anyMatch(error -> "quotaExceeded".equals(error.getReason()))) {
+
+                RequestSearchResult request = new RequestSearchResult(query).type(TypeField.VIDEO);
+
+                com.github.kiulian.downloader.model.search.SearchResult searchResult = downloader.search(request)
+                        .data();
+
+                List<SearchResultVideoDetails> results = searchResult.videos();
+
+                if (results.isEmpty()) {
+                    return null;
+                }
+
+                SearchResultVideoDetails result = results.get(0);
+
+                if (result == null) {
+                    return null;
+                }
+
+                String id = result.videoId();
+
+                VideoInfo videoInfo = getVideoInfo(id);
+
+                return videoInfo;
+            } else {
+                System.err.println("Error searching song: " + e.getMessage());
+
+                e.printStackTrace();
+            }
+            return null;
+        }
+
+        catch (IOException | GeneralSecurityException e) {
             System.err.println("Error searching song: " + e.getMessage());
 
             e.printStackTrace();

@@ -1,5 +1,7 @@
 package com.utils;
 
+import com.AudioClasses.Queue;
+import com.AudioClasses.Queues;
 import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.managers.AudioManager;
@@ -24,5 +26,31 @@ public class Utils {
         AudioChannel channel = message.getMember().getVoiceState().getChannel();
 
         audioManager.openAudioConnection(channel);
+    }
+
+    public static boolean checkQueue(MessageReceivedEvent message) {
+        AudioManager audioManager = message.getGuild().getAudioManager();
+
+        if (!audioManager.isConnected()) {
+            return false;
+        }
+
+        Queue queue = Queues.getQueue(message.getGuild().getId());
+
+        if (queue == null) {
+            return false;
+        }
+
+        if (queue.getSongs().isEmpty()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public static boolean checkVoiceChannel(MessageReceivedEvent message) {
+        AudioManager audioManager = message.getGuild().getAudioManager();
+
+        return audioManager.isConnected();
     }
 }

@@ -1,6 +1,9 @@
 package com.utils;
 
 import net.dv8tion.jda.api.audio.AudioSendHandler;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.channel.unions.AudioChannelUnion;
+import net.dv8tion.jda.api.managers.AudioManager;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -10,12 +13,14 @@ import java.util.logging.Logger;
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
+import com.functions.Resmessage;
 
 public class MyAudioSendHandler implements AudioSendHandler {
   private static final int AUDIO_FRAME_SIZE = 3840;
   private static final Logger LOGGER = Logger.getLogger(MyAudioSendHandler.class.getName());
 
   private Queue queue;
+  private boolean isFirstReadAfterStart = true;
   private final AtomicBoolean isPlaying = new AtomicBoolean(true);
   private final AtomicBoolean isPaused = new AtomicBoolean(false);
   private double volume = 1.0;
@@ -28,9 +33,27 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     this.queue = queue;
 
-    startFFmpegProcess();
+    if (Queues.getQueue(queue.getGuildId()) == null) {
+      return;
+    }
 
-    onStartSong();
+    if (!isBotInVoiceChannel()) {
+      return;
+    }
+
+    startFFmpegProcess();
+  }
+
+  private boolean isBotInVoiceChannel() {
+    Guild guild = queue.getMessage().getJDA().getGuildById(queue.getGuildId());
+    if (guild == null) {
+      return false;
+    }
+
+    AudioManager audioManager = guild.getAudioManager();
+    AudioChannelUnion botVoiceChannel = audioManager.getConnectedChannel();
+
+    return botVoiceChannel != null;
   }
 
   private void onStartSong() {
@@ -75,24 +98,22 @@ public class MyAudioSendHandler implements AudioSendHandler {
   }
 
   public void skipSong() {
-    stop();
+    destroy();
+
+    isFirstReadAfterStart = true;
 
     Song nextSong = queue.removeFirstSong();
 
     if (nextSong != null) {
       try {
-        play();
-
         startFFmpegProcess();
 
-        onStartSong();
+        play();
       } catch (IOException e) {
         LOGGER.severe("Error while trying to play the audio, " + e.getMessage());
       }
     } else {
-      // triggerSongEndEvent();
-
-      queue.getMessage().getChannel().sendMessage("**Queue is empty!**").queue();
+      Resmessage.send(queue.getMessage(), "**Queue is empty!**");
 
       Queues.removeQueue(queue.getGuildId());
     }
@@ -112,7 +133,14 @@ public class MyAudioSendHandler implements AudioSendHandler {
       if (bytesRead == -1) {
         System.out.println("End of stream reached");
         skipSong();
-      } else if (bytesRead < AUDIO_FRAME_SIZE) {
+      } else {
+        if (isFirstReadAfterStart) {
+          isFirstReadAfterStart = false;
+          onStartSong();
+        }
+      }
+
+      if (bytesRead < AUDIO_FRAME_SIZE) {
         byte[] adjustedBuffer = new byte[bytesRead];
         System.arraycopy(buffer, 0, adjustedBuffer, 0, bytesRead);
         buffer = adjustedBuffer;

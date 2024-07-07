@@ -35,6 +35,10 @@ public class QueueHandler {
 
             PlayStream.playStream(client, queuenew, message);
         } else {
+            if (!Utils.checkQueue(message)) {
+                return;
+            }
+
             queue.addSong(song);
 
             if (!playlist) {

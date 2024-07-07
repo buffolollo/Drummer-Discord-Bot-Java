@@ -1,5 +1,7 @@
 package com.Commands;
 
+import com.AudioClasses.Queue;
+import com.AudioClasses.Queues;
 import com.functions.Resmessage;
 import com.functions.Search;
 
@@ -18,7 +20,23 @@ public class Play implements Command {
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         if (args.length < 1) {
-            event.getChannel().sendMessage("You need to provide a YouTube video URL.").queue();
+            Queue queue = Queues.getQueue(event.getGuild().getId());
+
+            if (queue != null) {
+                if (queue.isPaused()) {
+                    Resume resume = new Resume();
+
+                    resume.execute(client, event, args);
+                } else {
+                    Pause pause = new Pause();
+
+                    pause.execute(client, event, args);
+                }
+
+                return;
+            }
+
+            Resmessage.error(event, "You need to provide a YouTube video URL.");
 
             return;
         }

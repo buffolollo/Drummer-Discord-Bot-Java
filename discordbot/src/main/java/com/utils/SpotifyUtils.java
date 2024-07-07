@@ -12,6 +12,7 @@ import se.michaelthelin.spotify.exceptions.detailed.UnauthorizedException;
 import se.michaelthelin.spotify.model_objects.credentials.ClientCredentials;
 import se.michaelthelin.spotify.model_objects.specification.Paging;
 import se.michaelthelin.spotify.model_objects.specification.PlaylistTrack;
+import se.michaelthelin.spotify.model_objects.specification.Track;
 import se.michaelthelin.spotify.requests.authorization.client_credentials.ClientCredentialsRequest;
 import se.michaelthelin.spotify.requests.data.playlists.GetPlaylistsItemsRequest;
 
@@ -70,7 +71,7 @@ public class SpotifyUtils {
      * @param url the Spotify track URL
      * @return the track ID if the URL is valid, null otherwise
      */
-    public static String extractTrackId(String url) {
+    private static String extractTrackId(String url) {
         URI uri = URI.create(url);
         String path = uri.getPath();
         String[] parts = path.split("/");
@@ -96,7 +97,37 @@ public class SpotifyUtils {
         return null;
     }
 
-    public static final Paging<PlaylistTrack> getPlaylist(String url) {
+    public static Track getTrack(String query) {
+        String trackId = extractTrackId(query);
+
+        try {
+            final Track track = spotifyApi.getTrack(trackId).build().execute();
+
+            return track;
+        } catch (IOException | SpotifyWebApiException | ParseException e) {
+
+            if (e instanceof UnauthorizedException) {
+                try {
+                    ClientCredentialsRequest clientCredentialsRequest = spotifyApi.clientCredentials().build();
+                    ClientCredentials clientCredentials = clientCredentialsRequest.execute();
+
+                    spotifyApi.setAccessToken(clientCredentials.getAccessToken());
+
+                    final Track track = spotifyApi.getTrack(trackId).build().execute();
+
+                    return track;
+                } catch (IOException | SpotifyWebApiException | ParseException ex) {
+                    ex.printStackTrace();
+                }
+            }
+
+            e.printStackTrace();
+
+            return null;
+        }
+    }
+
+    public static Paging<PlaylistTrack> getPlaylist(String url) {
         String playlistId = extractPlaylistId(url);
 
         GetPlaylistsItemsRequest request = spotifyApi.getPlaylistsItems(playlistId).build();
