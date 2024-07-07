@@ -10,6 +10,7 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
 public class Volume implements Command {
 
+    @SuppressWarnings("null")
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         Queue queue = Queues.getQueue(event.getGuild().getId());

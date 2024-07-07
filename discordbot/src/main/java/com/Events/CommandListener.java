@@ -15,6 +15,7 @@ import com.utils.CommandHandler;
 public class CommandListener extends ListenerAdapter {
     private final static ExecutorService executorService = Executors.newFixedThreadPool(20);
 
+    @SuppressWarnings("null")
     @Override
     public void onMessageReceived(MessageReceivedEvent event) {
         JDA client = event.getJDA();

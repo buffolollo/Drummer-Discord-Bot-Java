@@ -2,6 +2,8 @@ package com.utils;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import okhttp3.Request;
@@ -123,6 +125,73 @@ public class YoutubeUtils {
             e.printStackTrace();
 
             return null;
+        }
+    }
+
+    public static List<VideoInfo> searchSongs(String query) {
+        try {
+            YouTube youtubeService = getService();
+
+            YouTube.Search.List request = youtubeService.search()
+                    .list("snippet")
+                    .setQ(query)
+                    .setMaxResults(10L)
+                    .setType("video")
+                    .setKey(API_KEY);
+
+            SearchListResponse response = request.execute();
+            List<SearchResult> results = response.getItems();
+
+            if (results.isEmpty()) {
+                return Collections.emptyList();
+            }
+
+            List<VideoInfo> videoInfos = new ArrayList<>();
+
+            for (SearchResult result : results) {
+                String id = result.getId().getVideoId();
+                VideoInfo videoInfo = getVideoInfo(id);
+                videoInfos.add(videoInfo);
+            }
+
+            return videoInfos;
+        } catch (GoogleJsonResponseException e) {
+            if (e.getStatusCode() == 403 && e.getDetails().getErrors().stream()
+                    .anyMatch(error -> "quotaExceeded".equals(error.getReason()))) {
+
+                RequestSearchResult request = new RequestSearchResult(query).type(TypeField.VIDEO);
+
+                com.github.kiulian.downloader.model.search.SearchResult searchResult = downloader.search(request)
+                        .data();
+
+                List<SearchResultVideoDetails> results = searchResult.videos();
+
+                if (results.isEmpty()) {
+                    return Collections.emptyList();
+                }
+
+                List<VideoInfo> videoInfos = new ArrayList<>();
+
+                for (SearchResultVideoDetails result : results) {
+                    String id = result.videoId();
+                    VideoInfo videoInfo = getVideoInfo(id);
+                    videoInfos.add(videoInfo);
+                }
+
+                return videoInfos;
+            } else {
+                System.err.println("Error searching songs: " + e.getMessage());
+
+                e.printStackTrace();
+            }
+
+            return Collections.emptyList();
+        } catch (IOException | GeneralSecurityException e) {
+            System.err.println("Error searching songs: " + e.getMessage());
+
+            e.printStackTrace();
+
+            return Collections.emptyList();
         }
     }
 

@@ -37,23 +37,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
       return;
     }
 
-    if (!isBotInVoiceChannel()) {
-      return;
-    }
-
     startFFmpegProcess();
-  }
-
-  private boolean isBotInVoiceChannel() {
-    Guild guild = queue.getMessage().getJDA().getGuildById(queue.getGuildId());
-    if (guild == null) {
-      return false;
-    }
-
-    AudioManager audioManager = guild.getAudioManager();
-    AudioChannelUnion botVoiceChannel = audioManager.getConnectedChannel();
-
-    return botVoiceChannel != null;
   }
 
   private void onStartSong() {

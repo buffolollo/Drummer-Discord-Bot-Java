@@ -6,6 +6,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 public class Ready extends ListenerAdapter {
 
+    @SuppressWarnings("null")
     @Override
     public void onReady(ReadyEvent event) {
         System.out.println("Guilds in: " + event.getJDA().getGuilds().size());
