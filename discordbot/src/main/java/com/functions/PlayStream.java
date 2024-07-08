@@ -11,6 +11,7 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.managers.AudioManager;
 
 public class PlayStream {
+    @SuppressWarnings("null")
     public static void playStream(JDA client, Queue queue, MessageReceivedEvent message) {
         AudioManager audioManager = message.getGuild().getAudioManager();
 

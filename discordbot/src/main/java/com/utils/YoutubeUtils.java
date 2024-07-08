@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import okhttp3.Request;
+import com.AudioClasses.BaseSongData;
 import com.AudioClasses.SongData;
 import com.github.kiulian.downloader.YoutubeDownloader;
 import com.github.kiulian.downloader.downloader.request.RequestSearchResult;
@@ -128,7 +129,7 @@ public class YoutubeUtils {
         }
     }
 
-    public static List<VideoInfo> searchSongs(String query) {
+    public static List<BaseSongData> searchSongs(String query) {
         try {
             YouTube youtubeService = getService();
 
@@ -146,12 +147,17 @@ public class YoutubeUtils {
                 return Collections.emptyList();
             }
 
-            List<VideoInfo> videoInfos = new ArrayList<>();
+            List<BaseSongData> videoInfos = new ArrayList<>();
 
             for (SearchResult result : results) {
                 String id = result.getId().getVideoId();
-                VideoInfo videoInfo = getVideoInfo(id);
-                videoInfos.add(videoInfo);
+
+                String title = result.getSnippet().getTitle();
+                String url = "https://www.youtube.com/watch?v=" + id;
+
+                BaseSongData songData = new BaseSongData(title, url);
+
+                videoInfos.add(songData);
             }
 
             return videoInfos;
@@ -170,12 +176,17 @@ public class YoutubeUtils {
                     return Collections.emptyList();
                 }
 
-                List<VideoInfo> videoInfos = new ArrayList<>();
+                List<BaseSongData> videoInfos = new ArrayList<>();
 
                 for (SearchResultVideoDetails result : results) {
                     String id = result.videoId();
-                    VideoInfo videoInfo = getVideoInfo(id);
-                    videoInfos.add(videoInfo);
+
+                    String title = result.title();
+                    String url = "https://www.youtube.com/watch?v=" + id;
+
+                    BaseSongData songData = new BaseSongData(title, url);
+
+                    videoInfos.add(songData);
                 }
 
                 return videoInfos;

@@ -8,6 +8,7 @@ import com.functions.Search;
 import com.github.kiulian.downloader.YoutubeDownloader;
 import com.utils.Command;
 import com.utils.Utils;
+import java.util.Arrays;
 import java.util.List;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Member;
@@ -72,6 +73,7 @@ public class Play implements Command {
 
     @Override
     public List<String> getAliases() {
-        return null;
+        return Arrays.asList("pppp", "ppppp", "pppppp", "ppppppp", "pppppppp", "ppppppppp", "pppppppppp",
+                "ppppppppppp");
     }
 }

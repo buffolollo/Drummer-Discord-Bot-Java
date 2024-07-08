@@ -97,6 +97,8 @@ public class MyAudioSendHandler implements AudioSendHandler {
         LOGGER.severe("Error while trying to play the audio, " + e.getMessage());
       }
     } else {
+      stop();
+
       Resmessage.send(queue.getMessage(), "**Queue is empty!**");
 
       Queues.removeQueue(queue.getGuildId());

@@ -1,7 +1,7 @@
 package com.Commands;
 
+import com.AudioClasses.BaseSongData;
 import com.functions.Resmessage;
-import com.github.kiulian.downloader.model.videos.VideoInfo;
 import com.utils.Command;
 import com.utils.YoutubeUtils;
 import java.util.Arrays;
@@ -15,6 +15,7 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 public class SearchCmd implements Command {
+    private final int MAX_RESULTS = 10;
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
@@ -26,7 +27,7 @@ public class SearchCmd implements Command {
 
         String query = String.join(" ", args);
 
-        List<VideoInfo> searchResults = YoutubeUtils.searchSongs(query);
+        List<BaseSongData> searchResults = YoutubeUtils.searchSongs(query);
 
         if (searchResults.isEmpty()) {
             Resmessage.error(event, "No results found for `" + query + "`.");
@@ -35,18 +36,17 @@ public class SearchCmd implements Command {
         }
 
         EmbedBuilder embed = new EmbedBuilder();
+        StringBuilder builder = new StringBuilder();
 
-        embed.setTitle("🔎 Search results for: " + query);
-        embed.setColor(0x1F8B4C);
+        embed.setTitle("Choose");
+        embed.setColor(0x008000);
 
-        for (int i = 0; i < 10; i++) {
-            VideoInfo videoInfo = searchResults.get(i);
-            embed.addField((i + 1) + ". " + videoInfo.details().title(),
-                    "[Link](https://www.youtube.com/watch?v=" + videoInfo.details().videoId() + ")",
-                    false);
+        for (int i = 0; i < MAX_RESULTS; i++) {
+            builder.append("**[").append(i + 1).append("]** `").append(searchResults.get(i).getTitle())
+                    .append("`\n");
         }
 
-        embed.setFooter("Type <number> to play a song.");
+        embed.setDescription("Choose a number between 1 - " + MAX_RESULTS + "\n\n" + builder.toString());
 
         MessageChannel channel = event.getChannel();
 
@@ -77,10 +77,10 @@ public class SearchCmd implements Command {
 
     private class Collector extends ListenerAdapter {
 
-        private List<VideoInfo> searchResults;
+        private List<BaseSongData> searchResults;
         private Timer timer;
 
-        public Collector(List<VideoInfo> searchResults, MessageReceivedEvent event) {
+        public Collector(List<BaseSongData> searchResults, MessageReceivedEvent event) {
             this.searchResults = searchResults;
 
             timer = new Timer();
@@ -113,16 +113,16 @@ public class SearchCmd implements Command {
 
             int index = Integer.parseInt(message) - 1;
 
-            if (index < 0 || index >= 10) {
+            if (index < 0 || index >= MAX_RESULTS) {
                 return;
             }
 
-            VideoInfo videoInfo = searchResults.get(index);
+            BaseSongData videoInfo = searchResults.get(index);
 
             Play play = new Play();
 
             play.execute(event.getJDA(), event,
-                    new String[] { "https://www.youtube.com/watch?v=" + videoInfo.details().videoId() });
+                    new String[] { videoInfo.getUrl() });
 
             timer.cancel();
 
