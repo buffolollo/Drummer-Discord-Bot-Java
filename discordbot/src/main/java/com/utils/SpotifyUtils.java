@@ -100,8 +100,18 @@ public class SpotifyUtils {
     public static Track getTrack(String query) {
         String trackId = extractTrackId(query);
 
+        String cachedTrack = Redis.jedis.get("spotify:" + trackId);
+
+        if (cachedTrack != null) {
+            System.out.println("Using cached track info for " + trackId);
+
+            return Utils.gson.fromJson(cachedTrack, Track.class);
+        }
+
         try {
             final Track track = spotifyApi.getTrack(trackId).build().execute();
+
+            Redis.jedis.setex("spotify:" + trackId, 36000, Utils.gson.toJson(track));
 
             return track;
         } catch (IOException | SpotifyWebApiException | ParseException e) {

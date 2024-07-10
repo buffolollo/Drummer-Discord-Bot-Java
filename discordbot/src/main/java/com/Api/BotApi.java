@@ -16,7 +16,7 @@ public class BotApi {
         try {
             @SuppressWarnings("resource")
             ServerSocket serverSocket = new ServerSocket(port);
-            System.out.println("Server started on port " + port);
+            System.out.println("⚡️Server is running at http://192.168.1.232:" + port);
 
             while (true) {
                 Socket clientSocket = serverSocket.accept();

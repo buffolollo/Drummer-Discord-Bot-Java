@@ -1,11 +1,8 @@
 package com.utils;
 
 import net.dv8tion.jda.api.audio.AudioSendHandler;
-import net.dv8tion.jda.api.entities.Guild;
-import net.dv8tion.jda.api.entities.channel.unions.AudioChannelUnion;
-import net.dv8tion.jda.api.managers.AudioManager;
+import java.io.BufferedInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -21,12 +18,12 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
   private Queue queue;
   private boolean isFirstReadAfterStart = true;
-  private final AtomicBoolean isPlaying = new AtomicBoolean(true);
+  private final AtomicBoolean isPlaying = new AtomicBoolean(false);
   private final AtomicBoolean isPaused = new AtomicBoolean(false);
   private double volume = 1.0;
   private long startTime, pauseStartTime, totalPausedTime;
   private Process ffmpegProcess;
-  private InputStream ffmpegInputStream;
+  private BufferedInputStream ffmpegInputStream;
 
   public MyAudioSendHandler(Queue queue) throws IOException {
     System.out.println("MyAudioSendHandler created for queue: " + queue.getGuildId());
@@ -38,6 +35,8 @@ public class MyAudioSendHandler implements AudioSendHandler {
     }
 
     startFFmpegProcess();
+
+    play();
   }
 
   private void onStartSong() {
@@ -75,7 +74,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
     try {
       ffmpegProcess = processBuilder.start();
 
-      ffmpegInputStream = ffmpegProcess.getInputStream();
+      ffmpegInputStream = new BufferedInputStream(ffmpegProcess.getInputStream());
     } catch (IOException e) {
       LOGGER.severe("Error while starting the FFmpeg process: " + e.getMessage());
     }
@@ -105,6 +104,28 @@ public class MyAudioSendHandler implements AudioSendHandler {
     }
   }
 
+  public void playSongByIndex(int index) {
+    destroy();
+
+    isFirstReadAfterStart = true;
+
+    Song nextSong = queue.getSongs().get(index);
+
+    queue.setCurrentSong(nextSong);
+
+    queue.getSongs().remove(index);
+
+    if (nextSong != null) {
+      try {
+        startFFmpegProcess();
+
+        play();
+      } catch (IOException e) {
+        LOGGER.severe("Error while trying to play the audio, " + e.getMessage());
+      }
+    }
+  }
+
   public boolean canProvide() {
     return !isPaused.get() && isPlaying.get();
   }
@@ -117,13 +138,15 @@ public class MyAudioSendHandler implements AudioSendHandler {
       int bytesRead = ffmpegInputStream.read(buffer);
 
       if (bytesRead == -1) {
-        System.out.println("End of stream reached");
         skipSong();
-      } else {
-        if (isFirstReadAfterStart) {
-          isFirstReadAfterStart = false;
-          onStartSong();
-        }
+
+        return ByteBuffer.allocate(0).order(ByteOrder.BIG_ENDIAN);
+      }
+
+      if (isFirstReadAfterStart) {
+        isFirstReadAfterStart = false;
+
+        onStartSong();
       }
 
       if (bytesRead < AUDIO_FRAME_SIZE) {
@@ -141,6 +164,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
     } catch (IOException e) {
       e.printStackTrace();
       isPlaying.set(false);
+      return ByteBuffer.allocate(0).order(ByteOrder.BIG_ENDIAN);
     }
 
     ByteBuffer audioData = ByteBuffer.wrap(buffer);

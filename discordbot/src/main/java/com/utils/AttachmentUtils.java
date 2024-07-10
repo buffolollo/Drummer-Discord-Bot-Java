@@ -26,6 +26,7 @@ public class AttachmentUtils {
         return pattern.matcher(query).matches();
     }
 
+    @SuppressWarnings("resource")
     public static CompletableFuture<SongData> createSongData(String filePath) {
         String[] command = {
                 "ffprobe",

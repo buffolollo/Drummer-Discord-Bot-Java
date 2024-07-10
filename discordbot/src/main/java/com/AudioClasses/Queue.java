@@ -56,6 +56,10 @@ public class Queue {
         return gson.toJson(array);
     }
 
+    public void setCurrentSong(Song song) {
+        songs.set(0, song);
+    }
+
     /*
      * Methods to manage the song
      */
@@ -73,6 +77,16 @@ public class Queue {
     /*
      * Methods to manage the queue
      */
+
+    // Goto a specific song in the queue
+    // index is from 1 to songs size
+    public void gotoSong(int index) {
+        if (index < 1 || index > songs.size()) {
+            return;
+        }
+
+        audioHandler.playSongByIndex(index);
+    }
 
     // Shuffle the queue
     public void shuffle() {

@@ -5,8 +5,6 @@ import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
-import okhttp3.Request;
 import com.AudioClasses.BaseSongData;
 import com.AudioClasses.SongData;
 import com.github.kiulian.downloader.YoutubeDownloader;
@@ -25,6 +23,7 @@ import com.google.api.client.json.jackson2.JacksonFactory;
 import com.google.api.services.youtube.YouTube;
 import com.google.api.services.youtube.model.SearchListResponse;
 import com.google.api.services.youtube.model.SearchResult;
+import com.google.gson.Gson;
 
 public class YoutubeUtils {
     private static final String APPLICATION_NAME = "discord youtube searcher";
@@ -33,12 +32,28 @@ public class YoutubeUtils {
 
     private static final YoutubeDownloader downloader = new YoutubeDownloader();
 
-    public static VideoInfo getVideoInfo(String videoId) {
+    public static SongData getSongDataByVideoId(String videoId) {
+        String cachedVideoInfo = Redis.jedis.get("youtube:" + videoId);
+
+        if (cachedVideoInfo != null) {
+            System.out.println("Using cached video info for " + videoId);
+
+            return Utils.gson.fromJson(cachedVideoInfo, SongData.class);
+        }
+
         RequestVideoInfo request = new RequestVideoInfo(videoId);
 
         Response<VideoInfo> response = downloader.getVideoInfo(request);
 
-        return response.data();
+        if (response == null || response.data() == null) {
+            return null;
+        }
+
+        SongData songData = createSongData(response.data());
+
+        Redis.jedis.setex("youtube:" + videoId, 36000, Utils.gson.toJson(songData));
+
+        return songData;
     }
 
     public static String getURLStream(VideoInfo video) {
@@ -57,7 +72,15 @@ public class YoutubeUtils {
         return bestAudioFormat.url();
     }
 
-    public static VideoInfo searchSong(String query) {
+    public static SongData searchSong(String query) {
+        String cachedSong = Redis.jedis.get("youtube:" + query);
+
+        if (cachedSong != null) {
+            System.out.println("Using cached song info for " + query);
+
+            return Utils.gson.fromJson(cachedSong, SongData.class);
+        }
+
         try {
             YouTube youtubeService = getService();
 
@@ -83,7 +106,9 @@ public class YoutubeUtils {
 
             String id = result.getId().getVideoId();
 
-            VideoInfo videoInfo = getVideoInfo(id);
+            SongData videoInfo = getSongDataByVideoId(id);
+
+            Redis.jedis.setex("youtube:" + query, 36000, Utils.gson.toJson(videoInfo));
 
             return videoInfo;
         } catch (GoogleJsonResponseException e) {
@@ -109,7 +134,7 @@ public class YoutubeUtils {
 
                 String id = result.videoId();
 
-                VideoInfo videoInfo = getVideoInfo(id);
+                SongData videoInfo = getSongDataByVideoId(id);
 
                 return videoInfo;
             } else {

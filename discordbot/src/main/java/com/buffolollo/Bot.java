@@ -4,6 +4,7 @@ package com.buffolollo;
 import com.Api.BotApi;
 import com.utils.CommandHandler;
 import com.utils.EventHandler;
+import com.utils.Redis;
 import java.util.EnumSet;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
@@ -15,6 +16,7 @@ public class Bot {
                 .enableIntents(EnumSet.allOf(GatewayIntent.class))
                 .build();
 
+        Redis.connect();
         CommandHandler.registerCommands("com.Commands");
         EventHandler.registerEvents(jda, "com.Events");
 
