@@ -13,7 +13,7 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
  */
 public class Queue {
     private String guildId;
-    private int volume/* , addTime */;
+    private int volume, addTime;
     private boolean paused/* , loopone, loopall */;
     private MyAudioSendHandler audioHandler;
     private ArrayList<Song> songs = new ArrayList<>();
@@ -74,9 +74,50 @@ public class Queue {
         return volume;
     }
 
+    public int getAddTime() {
+        return addTime;
+    }
+
     /*
      * Methods to manage the queue
      */
+
+    public void addTime(int seconds) {
+        addTime = seconds;
+    }
+
+    /**
+     * Swaps the positions of two songs in the queue.
+     * 
+     * @param song1 - The index of the first song.
+     * @param song2 - The index of the second song.
+     * @return - Returns 0 if the songs were successfully swapped. Returns -1 if
+     *         the indices are the same. Returns -2 if the minimum index is less
+     *         than 1. Returns -3 if the maximum index is greater than the length
+     *         of the songs array minus 1.
+     */
+    public int swapSong(int song1, int song2) {
+        if (song1 == song2) {
+            return -1;
+        }
+
+        int min = Math.min(song1, song2);
+        int max = Math.max(song1, song2);
+
+        if (min < 1) {
+            return -2;
+        }
+
+        if (max > songs.size() - 1) {
+            return -3;
+        }
+
+        Song temp = songs.get(song1);
+        songs.set(song1, songs.get(song2));
+        songs.set(song2, temp);
+
+        return 0;
+    }
 
     // Goto a specific song in the queue
     // index is from 1 to songs size

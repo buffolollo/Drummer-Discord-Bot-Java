@@ -31,7 +31,7 @@ public class CommandListener extends ListenerAdapter {
 
             String message = event.getMessage().getContentRaw();
 
-            if (message.startsWith("!")) {
+            if (message.startsWith("&")) {
                 String[] commandArgs = message.substring(1).split(" ");
                 String commandName = commandArgs[0].toLowerCase();
 

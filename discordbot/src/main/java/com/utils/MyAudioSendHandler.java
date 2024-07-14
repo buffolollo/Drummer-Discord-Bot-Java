@@ -21,9 +21,9 @@ public class MyAudioSendHandler implements AudioSendHandler {
   private final AtomicBoolean isPlaying = new AtomicBoolean(false);
   private final AtomicBoolean isPaused = new AtomicBoolean(false);
   private double volume = 1.0;
-  private long startTime, pauseStartTime, totalPausedTime;
   private Process ffmpegProcess;
   private BufferedInputStream ffmpegInputStream;
+  private long playbackMilliseconds = 0;
 
   public MyAudioSendHandler(Queue queue) throws IOException {
     System.out.println("MyAudioSendHandler created for queue: " + queue.getGuildId());
@@ -42,9 +42,6 @@ public class MyAudioSendHandler implements AudioSendHandler {
   private void onStartSong() {
     queue.getMessage().getChannel()
         .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
-
-    totalPausedTime = 0;
-    startTime = System.currentTimeMillis();
   }
 
   private void startFFmpegProcess() throws IOException {
@@ -61,8 +58,8 @@ public class MyAudioSendHandler implements AudioSendHandler {
         "-i", url,
         "-analyzeduration",
         "0",
-        "-loglevel",
-        "0",
+        "-loglevel", "quiet",
+        "-bufsize", "512k",
         "-f", "s16be",
         "-ar", "48k",
         "-ac", "2",
@@ -75,6 +72,45 @@ public class MyAudioSendHandler implements AudioSendHandler {
       ffmpegProcess = processBuilder.start();
 
       ffmpegInputStream = new BufferedInputStream(ffmpegProcess.getInputStream());
+
+      LOGGER.info("FFmpeg process started successfully.");
+    } catch (IOException e) {
+      LOGGER.severe("Error while starting the FFmpeg process: " + e.getMessage());
+    }
+  }
+
+  private void startFFmpegProcess(int seek) throws IOException {
+    String url = queue.getCurrentSong().getStreamUrl();
+
+    String[] ffmpegCommand = new String[] {
+        "ffmpeg",
+        "-ss",
+        String.valueOf(seek),
+        "-reconnect",
+        "1",
+        "-reconnect_streamed",
+        "1",
+        "-reconnect_delay_max",
+        "5",
+        "-i", url,
+        "-analyzeduration",
+        "0",
+        "-loglevel", "quiet",
+        "-bufsize", "512k",
+        "-f", "s16be",
+        "-ar", "48k",
+        "-ac", "2",
+        "-"
+    };
+
+    ProcessBuilder processBuilder = new ProcessBuilder(ffmpegCommand);
+
+    try {
+      ffmpegProcess = processBuilder.start();
+
+      ffmpegInputStream = new BufferedInputStream(ffmpegProcess.getInputStream());
+
+      LOGGER.info("FFmpeg process started successfully.");
     } catch (IOException e) {
       LOGGER.severe("Error while starting the FFmpeg process: " + e.getMessage());
     }
@@ -118,6 +154,26 @@ public class MyAudioSendHandler implements AudioSendHandler {
     if (nextSong != null) {
       try {
         startFFmpegProcess();
+
+        play();
+      } catch (IOException e) {
+        LOGGER.severe("Error while trying to play the audio, " + e.getMessage());
+      }
+    }
+  }
+
+  public void seek(int seek) {
+    destroy();
+
+    isFirstReadAfterStart = true;
+
+    Song currentSong = queue.getCurrentSong();
+
+    if (currentSong != null) {
+      try {
+        startFFmpegProcess(seek);
+
+        queue.addTime(seek);
 
         play();
       } catch (IOException e) {
@@ -170,6 +226,8 @@ public class MyAudioSendHandler implements AudioSendHandler {
     ByteBuffer audioData = ByteBuffer.wrap(buffer);
     audioData.order(ByteOrder.BIG_ENDIAN);
 
+    playbackMilliseconds += 20;
+
     return audioData;
   }
 
@@ -179,26 +237,16 @@ public class MyAudioSendHandler implements AudioSendHandler {
   }
 
   public void pause() {
-    if (isPaused.compareAndSet(false, true)) {
-      pauseStartTime = System.currentTimeMillis();
-    }
+    isPaused.compareAndSet(false, true);
   }
 
   public void resume() {
-    if (isPaused.compareAndSet(true, false)) {
-      totalPausedTime += System.currentTimeMillis() - pauseStartTime;
-    }
+    isPaused.compareAndSet(true, false);
+
   }
 
   public int getPlayingTime() {
-    long currentTime = System.currentTimeMillis();
-    long effectivePlayingTime = currentTime - startTime - totalPausedTime;
-
-    if (isPaused.get()) {
-      effectivePlayingTime -= currentTime - pauseStartTime;
-    }
-
-    return (int) (effectivePlayingTime / 1000);
+    return (int) (playbackMilliseconds / 1000);
   }
 
   public void setVolume(int volume) {
@@ -212,10 +260,12 @@ public class MyAudioSendHandler implements AudioSendHandler {
   public void stop() {
     isPlaying.set(false);
     ffmpegProcess.destroy();
+    playbackMilliseconds = 0;
   }
 
   public void destroy() {
     isPlaying.set(false);
     ffmpegProcess.destroyForcibly();
+    playbackMilliseconds = 0;
   }
 }

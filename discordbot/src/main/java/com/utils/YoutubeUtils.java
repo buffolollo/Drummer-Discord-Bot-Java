@@ -25,6 +25,8 @@ import com.google.api.services.youtube.model.SearchListResponse;
 import com.google.api.services.youtube.model.SearchResult;
 
 public class YoutubeUtils {
+    private static YouTube youtubeService;
+
     private static final String APPLICATION_NAME = "discord youtube searcher";
     private static final JacksonFactory JSON_FACTORY = JacksonFactory.getDefaultInstance();
     private static final String API_KEY = "REDACTED_YOUTUBE_API_KEY";
@@ -32,12 +34,16 @@ public class YoutubeUtils {
     private static final YoutubeDownloader downloader = new YoutubeDownloader();
 
     public static SongData getSongDataByVideoId(String videoId) {
-        String cachedVideoInfo = Redis.jedis.get("youtube:" + videoId);
+        try {
+            String cachedVideoInfo = Redis.jedis.get("youtube:" + videoId);
 
-        if (cachedVideoInfo != null) {
-            System.out.println("Using cached video info for " + videoId);
+            if (cachedVideoInfo != null) {
+                System.out.println("Using cached video info for " + videoId);
 
-            return Utils.gson.fromJson(cachedVideoInfo, SongData.class);
+                return Utils.gson.fromJson(cachedVideoInfo, SongData.class);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
         }
 
         RequestVideoInfo request = new RequestVideoInfo(videoId);
@@ -50,7 +56,12 @@ public class YoutubeUtils {
 
         SongData songData = createSongData(response.data());
 
-        Redis.jedis.setex("youtube:" + videoId, 36000, Utils.gson.toJson(songData));
+        try {
+            Redis.jedis.setex("youtube:" + videoId, Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
+                    Utils.gson.toJson(songData));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
         return songData;
     }
@@ -71,17 +82,32 @@ public class YoutubeUtils {
         return bestAudioFormat.url();
     }
 
+    public static String getURLStream(String videoId) {
+        RequestVideoInfo request = new RequestVideoInfo(videoId);
+
+        Response<VideoInfo> response = downloader.getVideoInfo(request);
+
+        if (response == null || response.data() == null) {
+            return null;
+        }
+
+        return getURLStream(response.data());
+    }
+
     public static SongData searchSong(String query) {
-        String cachedSong = Redis.jedis.get("youtube:" + query);
+        try {
+            String cachedSong = Redis.jedis.get("youtube:" + query);
 
-        if (cachedSong != null) {
-            System.out.println("Using cached song info for " + query);
+            if (cachedSong != null) {
+                System.out.println("Using cached song info for " + query);
 
-            return Utils.gson.fromJson(cachedSong, SongData.class);
+                return Utils.gson.fromJson(cachedSong, SongData.class);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
         }
 
         try {
-            YouTube youtubeService = getService();
 
             YouTube.Search.List request = youtubeService.search()
                     .list("snippet")
@@ -107,7 +133,13 @@ public class YoutubeUtils {
 
             SongData videoInfo = getSongDataByVideoId(id);
 
-            Redis.jedis.setex("youtube:" + query, 36000, Utils.gson.toJson(videoInfo));
+            try {
+                Redis.jedis.setex("youtube:" + query,
+                        Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
+                        Utils.gson.toJson(videoInfo));
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
 
             return videoInfo;
         } catch (GoogleJsonResponseException e) {
@@ -144,7 +176,7 @@ public class YoutubeUtils {
             return null;
         }
 
-        catch (IOException | GeneralSecurityException e) {
+        catch (IOException e) {
             System.err.println("Error searching song: " + e.getMessage());
 
             e.printStackTrace();
@@ -155,7 +187,6 @@ public class YoutubeUtils {
 
     public static List<BaseSongData> searchSongs(String query) {
         try {
-            YouTube youtubeService = getService();
 
             YouTube.Search.List request = youtubeService.search()
                     .list("snippet")
@@ -221,7 +252,7 @@ public class YoutubeUtils {
             }
 
             return Collections.emptyList();
-        } catch (IOException | GeneralSecurityException e) {
+        } catch (IOException e) {
             System.err.println("Error searching songs: " + e.getMessage());
 
             e.printStackTrace();
@@ -230,8 +261,8 @@ public class YoutubeUtils {
         }
     }
 
-    private static YouTube getService() throws GeneralSecurityException, IOException {
-        return new YouTube.Builder(
+    public static void createService() throws GeneralSecurityException, IOException {
+        youtubeService = new YouTube.Builder(
                 GoogleNetHttpTransport.newTrustedTransport(),
                 JSON_FACTORY,
                 null)

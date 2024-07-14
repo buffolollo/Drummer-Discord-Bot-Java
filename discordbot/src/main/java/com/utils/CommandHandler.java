@@ -4,12 +4,29 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import org.reflections.Reflections;
+import org.reflections.scanners.Scanners;
+import org.reflections.util.ConfigurationBuilder;
 
 public class CommandHandler {
+    private static String packageName;
     private static final Map<String, Command> commands = new HashMap<>();
 
-    public static void registerCommands(String packageName) {
-        Reflections reflections = new Reflections(packageName);
+    public static void registerCommands(String pName) {
+        packageName = pName;
+
+        Reflections reflections = new Reflections(new ConfigurationBuilder()
+                .forPackage(packageName)
+                .addScanners(Scanners.SubTypes,
+                        Scanners.TypesAnnotated,
+                        Scanners.MethodsAnnotated,
+                        Scanners.FieldsAnnotated,
+                        Scanners.Resources,
+                        Scanners.MethodsParameter,
+                        Scanners.MethodsSignature,
+                        Scanners.MethodsReturn,
+                        Scanners.ConstructorsParameter,
+                        Scanners.ConstructorsSignature));
+
         Set<Class<? extends Command>> commandClasses = reflections.getSubTypesOf(Command.class);
         int i = 0;
 
@@ -31,6 +48,17 @@ public class CommandHandler {
         }
 
         System.out.println("Registered " + i + " commands.");
+    }
+
+    private static void clearCommand() {
+        commands.clear();
+        System.out.println("Commands cleared.");
+    }
+
+    public static void reloadCommands() {
+        clearCommand();
+        registerCommands(packageName);
+        System.out.println("Commands reloaded.");
     }
 
     public static Command getCommand(String name) {

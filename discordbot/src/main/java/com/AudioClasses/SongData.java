@@ -48,6 +48,9 @@ public class SongData {
         return streamUrl;
     }
 
+    /**
+     * Duration in seconds
+     */
     public int getDuration() {
         return duration;
     }
@@ -58,6 +61,10 @@ public class SongData {
 
     public SongType.Types getType() {
         return type;
+    }
+
+    public void setStreamUrl(String streamUrl) {
+        this.streamUrl = streamUrl;
     }
 
     public Map<String, Object> toMap() {

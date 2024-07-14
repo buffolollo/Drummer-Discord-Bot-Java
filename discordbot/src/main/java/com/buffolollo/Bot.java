@@ -2,9 +2,14 @@
 package com.buffolollo;
 
 import com.Api.BotApi;
+import com.utils.Color;
 import com.utils.CommandHandler;
 import com.utils.EventHandler;
 import com.utils.Redis;
+import com.utils.YAMLConfig;
+import com.utils.YoutubeUtils;
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 import java.util.EnumSet;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
@@ -12,13 +17,31 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 
 public class Bot {
     public static void main(String[] agrs) throws InterruptedException {
-        JDA jda = JDABuilder.createDefault("OTA5NTM2MDc2MDM5ODQ3OTU4.G6JYXF.vKBIlkuIu45Sq4OlMDFHh9pqrnrhBoRIjmEPW4")
+        try {
+            YAMLConfig.load();
+        } catch (Exception e) {
+            e.printStackTrace();
+
+            return;
+        }
+
+        JDA jda = JDABuilder.createDefault(YAMLConfig.config.get("token").toString())
                 .enableIntents(EnumSet.allOf(GatewayIntent.class))
                 .build();
 
         Redis.connect();
         CommandHandler.registerCommands("com.Commands");
         EventHandler.registerEvents(jda, "com.Events");
+
+        try {
+            YoutubeUtils.createService();
+
+            System.out.println(Color.print("GREEN", "Youtube service created"));
+        } catch (IOException | GeneralSecurityException e) {
+            System.out.println(Color.print("RED", "Error creating youtube service"));
+
+            e.printStackTrace();
+        }
 
         jda.awaitReady();
 
