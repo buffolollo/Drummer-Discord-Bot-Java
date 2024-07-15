@@ -82,6 +82,22 @@ public class Queue {
      * Methods to manage the queue
      */
 
+    public Song removeSong(int index) {
+        if (index < 1 || index >= songs.size() - 1) {
+            return null;
+        }
+
+        return songs.remove(index);
+    }
+
+    public void clearQueue() {
+        Song currentSong = songs.get(0);
+
+        songs.clear();
+
+        songs.add(currentSong);
+    }
+
     public void addTime(int seconds) {
         addTime = seconds;
     }
@@ -135,18 +151,15 @@ public class Queue {
             return;
         }
 
-        Song currentSong = songs.get(0);
-        songs.remove(0);
+        for (int i = songs.size() - 1; i > 0; i--) {
+            int randomIndex = (int) (Math.random() * (i + 1));
 
-        for (int i = 0; i < songs.size(); i++) {
-            int randomIndex = (int) (Math.random() * songs.size());
-
-            Song temp = songs.get(i);
-            songs.set(i, songs.get(randomIndex));
-            songs.set(randomIndex, temp);
+            if (randomIndex != 0) {
+                Song temp = songs.get(i);
+                songs.set(i, songs.get(randomIndex));
+                songs.set(randomIndex, temp);
+            }
         }
-
-        songs.add(0, currentSong);
     }
 
     // Method to push a song to the stack
@@ -183,9 +196,6 @@ public class Queue {
      * 
      * @return the queue
      */
-    public synchronized void clearQueue() {
-        songs.clear();
-    }
 
     public MyAudioSendHandler getAudioHandler() {
         return audioHandler;

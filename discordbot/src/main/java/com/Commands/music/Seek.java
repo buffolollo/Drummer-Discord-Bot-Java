@@ -51,12 +51,12 @@ public class Seek implements Command {
 
     @Override
     public boolean needQueue() {
-        return false;
+        return true;
     }
 
     @Override
     public boolean needVoice() {
-        return false;
+        return true;
     }
 
     @Override

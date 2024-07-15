@@ -35,7 +35,7 @@ public class YoutubeUtils {
 
     public static SongData getSongDataByVideoId(String videoId) {
         try {
-            String cachedVideoInfo = Redis.jedis.get("youtube:" + videoId);
+            String cachedVideoInfo = Redis.connected ? Redis.jedis.get("youtube:" + videoId) : null;
 
             if (cachedVideoInfo != null) {
                 System.out.println("Using cached video info for " + videoId);
@@ -57,8 +57,11 @@ public class YoutubeUtils {
         SongData songData = createSongData(response.data());
 
         try {
-            Redis.jedis.setex("youtube:" + videoId, Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
-                    Utils.gson.toJson(songData));
+            if (Redis.connected) {
+                Redis.jedis.setex("youtube:" + videoId,
+                        Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
+                        Utils.gson.toJson(songData));
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -96,7 +99,7 @@ public class YoutubeUtils {
 
     public static SongData searchSong(String query) {
         try {
-            String cachedSong = Redis.jedis.get("youtube:" + query);
+            String cachedSong = Redis.connected ? Redis.jedis.get("youtube:" + query) : null;
 
             if (cachedSong != null) {
                 System.out.println("Using cached song info for " + query);
@@ -134,9 +137,11 @@ public class YoutubeUtils {
             SongData videoInfo = getSongDataByVideoId(id);
 
             try {
-                Redis.jedis.setex("youtube:" + query,
-                        Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
-                        Utils.gson.toJson(videoInfo));
+                if (Redis.connected) {
+                    Redis.jedis.setex("youtube:" + query,
+                            Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
+                            Utils.gson.toJson(videoInfo));
+                }
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -166,6 +171,16 @@ public class YoutubeUtils {
                 String id = result.videoId();
 
                 SongData videoInfo = getSongDataByVideoId(id);
+
+                try {
+                    if (Redis.connected) {
+                        Redis.jedis.setex("youtube:" + query,
+                                Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
+                                Utils.gson.toJson(videoInfo));
+                    }
+                } catch (Exception ee) {
+                    ee.printStackTrace();
+                }
 
                 return videoInfo;
             } else {

@@ -4,6 +4,7 @@ import redis.clients.jedis.Jedis;
 
 public class Redis {
     public static Jedis jedis;
+    public static boolean connected = false;
 
     public static void connect() {
         try {
@@ -18,6 +19,8 @@ public class Redis {
             }
 
             System.out.println(Color.print("GREEN", "Successfully connected to Redis cache.", true));
+
+            connected = true;
         } catch (Exception e) {
             e.printStackTrace();
         }

@@ -101,7 +101,7 @@ public class SpotifyUtils {
         String trackId = extractTrackId(query);
 
         try {
-            String cachedTrack = Redis.jedis.get("spotify:" + trackId);
+            String cachedTrack = Redis.connected ? Redis.jedis.get("spotify:" + trackId) : null;
 
             if (cachedTrack != null) {
                 System.out.println("Using cached track info for " + trackId);
