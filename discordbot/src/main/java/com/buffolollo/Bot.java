@@ -29,9 +29,9 @@ public class Bot {
                 .enableIntents(EnumSet.allOf(GatewayIntent.class))
                 .build();
 
-        Redis.connect();
-        CommandHandler.registerCommands("com.Commands");
         EventHandler.registerEvents(jda, "com.Events");
+        CommandHandler.registerCommands("com.Commands");
+        Redis.connect();
 
         try {
             YoutubeUtils.createService();

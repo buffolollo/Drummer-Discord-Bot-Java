@@ -2,6 +2,7 @@ package com.Commands.music;
 
 import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
+import com.functions.Resmessage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -18,8 +19,13 @@ public class QueueCmd implements Command {
         Queue queue = Queues.getQueue(event.getGuild().getId());
 
         if (queue.getSongs().isEmpty()) {
-            event.getChannel().sendMessage("The queue is currently empty.").queue();
+            Resmessage.error(event, "The queue is currently empty.");
 
+            return;
+        }
+
+        if (queue.getSongs().size() < 2) {
+            Resmessage.error(event, "There is no queue after this song");
             return;
         }
 
