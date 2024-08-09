@@ -32,6 +32,8 @@ public class Disconnect implements Command {
 
                 event.getGuild().getAudioManager().closeAudioConnection();
 
+                event.getGuild().getAudioManager().setSendingHandler(null);
+
                 Resmessage.send(event, "**Disconnected from voice channel :white_check_mark:**");
             } catch (Exception e) {
                 System.out.println("An error occurred while trying to disconnect from the voice channel.");

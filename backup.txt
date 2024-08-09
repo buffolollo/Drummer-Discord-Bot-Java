@@ -279,3 +279,126 @@ public class MyAudioSendHandler implements AudioSendHandler {
     ffmpegProcess.destroyForcibly();
   }
 }
+
+
+
+
+
+
+stats backup
+
+
+
+
+
+// Getting the OperatingSystemMXBean instance
+        com.sun.management.OperatingSystemMXBean osBean = (com.sun.management.OperatingSystemMXBean) ManagementFactory
+                .getOperatingSystemMXBean();
+        // Getting the MemoryMXBean instance
+        MemoryMXBean memoryBean = ManagementFactory.getMemoryMXBean();
+        // Getting the RuntimeMXBean instance
+        RuntimeMXBean runtimeBean = ManagementFactory.getRuntimeMXBean();
+
+        // Fetching system CPU usage
+        double systemCpuLoad = osBean.getSystemLoadAverage();
+        if (systemCpuLoad < 0) {
+            systemCpuLoad = 0; // Handle the case where system CPU load is not available
+        }
+
+        // Fetching system RAM usage
+        long totalSystemMemory = osBean.getTotalMemorySize();
+        long freeSystemMemory = osBean.getFreeMemorySize();
+        long usedSystemMemory = totalSystemMemory - freeSystemMemory;
+
+        // Fetching JVM memory usage
+        long totalMemory = Runtime.getRuntime().totalMemory();
+        long freeMemory = Runtime.getRuntime().freeMemory();
+        long usedMemory = totalMemory - freeMemory;
+
+        // Fetching JVM CPU usage
+        double processCpuLoad = osBean.getProcessCpuLoad();
+        if (processCpuLoad < 0) {
+            processCpuLoad = 0; // Handle the case where process CPU load is not available
+        }
+
+        // Fetching JVM uptime
+        long uptime = runtimeBean.getUptime();
+        long hours = (uptime / (1000 * 60 * 60)) % 24;
+        long minutes = (uptime / (1000 * 60)) % 60;
+        long seconds = (uptime / 1000) % 60;
+        String uptimeFormatted = String.format("%02d:%02d:%02d", hours, minutes, seconds);
+
+        // Creating the embed message
+        EmbedBuilder embed = new EmbedBuilder();
+        embed.setTitle("System and Java Process Statistics");
+        embed.setColor(java.awt.Color.BLUE);
+
+        // Adding system statistics
+        embed.addField("System CPU Usage", String.format("%.2f%%", systemCpuLoad * 100), false);
+        embed.addField("System RAM Usage",
+                String.format("%d USED MB / %d FREE MB", usedSystemMemory / (1024 * 1024),
+                        totalSystemMemory / (1024 * 1024)),
+                false);
+
+        // Adding Java process statistics
+        embed.addField("Java Process RAM Usage", String.format("%d MB", usedMemory / (1024 * 1024)), true);
+        embed.addField("Java Process CPU Usage", String.format("%.2f%%", processCpuLoad * 100), true);
+        embed.addField("Java Process Uptime", uptimeFormatted, false);
+
+        // Sending the embed message
+        event.getChannel().sendMessageEmbeds(embed.build()).queue();
+
+
+
+
+
+
+
+
+
+get output console
+
+
+
+
+
+
+
+
+
+// Create a ByteArrayOutputStream to capture the output
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+
+        // Create a PrintStream that wraps the ByteArrayOutputStream
+        PrintStream bufferPrintStream = new PrintStream(buffer);
+
+        // Save the original System.out PrintStream
+        PrintStream originalOut = System.out;
+
+        // Redirect System.out to the bufferPrintStream
+        System.setOut(bufferPrintStream);
+
+        // Start a new thread to continuously read and analyze the output
+        Thread captureThread = new Thread(() -> {
+            while (running) {
+                synchronized (buffer) {
+                    if (buffer.size() > 0) {
+                        String output = buffer.toString();
+                        buffer.reset(); // Clear the buffer
+
+                        // Restore System.out to print the captured output to the console
+                        System.setOut(originalOut);
+                        System.out.print(output); // Print without adding a new line
+                        System.setOut(bufferPrintStream);
+                    }
+                }
+
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+
+        captureThread.start();

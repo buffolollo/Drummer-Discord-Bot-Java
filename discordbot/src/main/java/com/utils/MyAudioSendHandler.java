@@ -34,7 +34,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
       return;
     }
 
-    startFFmpegProcess();
+    startFFmpegProcess(0);
 
     play();
   }
@@ -44,48 +44,32 @@ public class MyAudioSendHandler implements AudioSendHandler {
         .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
   }
 
-  private void startFFmpegProcess() throws IOException {
-    String url = queue.getCurrentSong().getStreamUrl();
+  private String[] addAll(String[] original, String[] additional) {
+    String[] result = new String[original.length + additional.length];
+    System.arraycopy(original, 0, result, 0, original.length);
+    System.arraycopy(additional, 0, result, original.length, additional.length);
 
-    String[] ffmpegCommand = new String[] {
-        "ffmpeg",
-        "-reconnect",
-        "1",
-        "-reconnect_streamed",
-        "1",
-        "-reconnect_delay_max",
-        "5",
-        "-i", url,
-        "-analyzeduration",
-        "0",
-        "-loglevel", "quiet",
-        "-bufsize", "512k",
-        "-f", "s16be",
-        "-ar", "48k",
-        "-ac", "2",
-        "-"
-    };
-
-    ProcessBuilder processBuilder = new ProcessBuilder(ffmpegCommand);
-
-    try {
-      ffmpegProcess = processBuilder.start();
-
-      ffmpegInputStream = new BufferedInputStream(ffmpegProcess.getInputStream());
-
-      LOGGER.info("FFmpeg process started successfully.");
-    } catch (IOException e) {
-      LOGGER.severe("Error while starting the FFmpeg process: " + e.getMessage());
-    }
+    return result;
   }
 
   private void startFFmpegProcess(int seek) throws IOException {
-    String url = queue.getCurrentSong().getStreamUrl();
+    Song currentSong = queue.getCurrentSong();
+    String url = currentSong.getStreamUrl();
 
     String[] ffmpegCommand = new String[] {
         "ffmpeg",
-        "-ss",
-        String.valueOf(seek),
+    };
+
+    if (seek > 0) {
+      String[] seekOption = new String[] {
+          "-ss",
+          String.valueOf(seek),
+      };
+
+      ffmpegCommand = addAll(ffmpegCommand, seekOption);
+    }
+
+    String[] commandOptions = new String[] {
         "-reconnect",
         "1",
         "-reconnect_streamed",
@@ -95,13 +79,14 @@ public class MyAudioSendHandler implements AudioSendHandler {
         "-i", url,
         "-analyzeduration",
         "0",
-        "-loglevel", "quiet",
-        "-bufsize", "512k",
+        "-loglevel", "0",
         "-f", "s16be",
         "-ar", "48k",
         "-ac", "2",
         "-"
     };
+
+    ffmpegCommand = addAll(ffmpegCommand, commandOptions);
 
     ProcessBuilder processBuilder = new ProcessBuilder(ffmpegCommand);
 
@@ -125,7 +110,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     if (nextSong != null) {
       try {
-        startFFmpegProcess();
+        startFFmpegProcess(0);
 
         play();
       } catch (IOException e) {
@@ -134,7 +119,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
     } else {
       stop();
 
-      Resmessage.send(queue.getMessage(), "**Queue is empty!**");
+      Resmessage.send(queue.getMessage(), "**No queue, there are no more songs to play!**");
 
       Queues.removeQueue(queue.getGuildId());
     }
@@ -153,7 +138,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     if (nextSong != null) {
       try {
-        startFFmpegProcess();
+        startFFmpegProcess(0);
 
         play();
       } catch (IOException e) {

@@ -2,6 +2,7 @@ package com.utils;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.Arrays;
 import java.util.regex.Pattern;
 
 import org.apache.hc.core5.http.ParseException;
@@ -40,12 +41,12 @@ public class SpotifyUtils {
         TRACK, PLAYLIST
     }
 
-    private static final String SPOTIFY_TRACK_URL_REGEX = "^https:\\/\\/(open|play)\\.spotify\\.com\\/track\\/[A-Za-z0-9]+(\\?.*)?$";
+    private static final String SPOTIFY_TRACK_URL_REGEX = "^https:\\/\\/(open|play)\\.spotify\\.com(\\/intl-[A-Za-z]{2})?\\/track\\/[A-Za-z0-9]+(\\?.*)?$";
     // Compiling the regular expression pattern
     private static final Pattern SPOTIFY_TRACK_URL_PATTERN = Pattern.compile(SPOTIFY_TRACK_URL_REGEX,
             Pattern.CASE_INSENSITIVE);
     // Regular expression to match a Spotify playlist URL
-    private static final String SPOTIFY_PLAYLIST_URL_REGEX = "^https:\\/\\/(open|play)\\.spotify\\.com\\/playlist\\/[A-Za-z0-9]+(\\?.*)?$";
+    private static final String SPOTIFY_PLAYLIST_URL_REGEX = "^https:\\/\\/(open|play)\\.spotify\\.com(\\/intl-[A-Za-z]{2})?\\/playlist\\/[A-Za-z0-9]+(\\?.*)?$";
     private static final Pattern SPOTIFY_PLAYLIST_URL_PATTERN = Pattern.compile(SPOTIFY_PLAYLIST_URL_REGEX,
             Pattern.CASE_INSENSITIVE);
 
@@ -75,9 +76,13 @@ public class SpotifyUtils {
         URI uri = URI.create(url);
         String path = uri.getPath();
         String[] parts = path.split("/");
+
         if (parts.length > 2) {
-            return parts[2];
+            String trackId = parts[parts.length - 1];
+
+            return trackId;
         }
+
         return null;
     }
 
@@ -91,9 +96,13 @@ public class SpotifyUtils {
         URI uri = URI.create(url);
         String path = uri.getPath();
         String[] parts = path.split("/");
+
         if (parts.length > 2) {
-            return parts[2];
+            String playlistId = parts[parts.length - 1];
+
+            return playlistId;
         }
+
         return null;
     }
 

@@ -38,7 +38,7 @@ public class Play implements Command {
                 return;
             }
 
-            Resmessage.error(event, "You need to provide a YouTube video URL.");
+            Resmessage.error(event, "**You didn't give me a song to play!**");
 
             return;
         }
