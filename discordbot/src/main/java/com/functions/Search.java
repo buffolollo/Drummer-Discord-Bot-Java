@@ -1,6 +1,7 @@
 package com.functions;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import com.AudioClasses.SongData;
@@ -86,7 +87,7 @@ public class Search {
             // SPOTIFY PLAYLIST
         } else if (SpotifyUtils.validateSpotifyUrl(query) == SpotifyUrlType.PLAYLIST) {
 
-            Paging<PlaylistTrack> playlist = SpotifyUtils.getPlaylist(query);
+            List<PlaylistTrack> playlist = SpotifyUtils.getPlaylist(query);
 
             if (playlist == null) {
                 message.getChannel().sendMessage("No playlist found!").queue();
@@ -96,9 +97,7 @@ public class Search {
 
             message.getChannel().sendMessage("Adding Playlist...").queue();
 
-            PlaylistTrack[] tracks = playlist.getItems();
-
-            for (PlaylistTrack track : tracks) {
+            for (PlaylistTrack track : playlist) {
                 if (!Utils.checkVoiceChannel(message)) {
                     break;
                 }

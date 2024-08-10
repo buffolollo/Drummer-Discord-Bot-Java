@@ -1,7 +1,11 @@
 package com.utils;
 
+import com.google.gson.reflect.TypeToken;
 import java.io.IOException;
+import java.lang.reflect.Type;
 import java.net.URI;
+import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import org.apache.hc.core5.http.ParseException;
@@ -22,9 +26,14 @@ public class SpotifyUtils {
     private static SpotifyApi spotifyApi;
 
     static {
-        spotifyApi = new SpotifyApi.Builder().setClientId(CLIENT_ID)
-                .setClientSecret(CLIENT_SECRET).build();
+        spotifyApi = new SpotifyApi.Builder()
+                .setClientId(CLIENT_ID)
+                .setClientSecret(CLIENT_SECRET)
+                .build();
+        refreshAccessToken();
+    }
 
+    private static void refreshAccessToken() {
         try {
             ClientCredentialsRequest clientCredentialsRequest = spotifyApi.clientCredentials().build();
             ClientCredentials clientCredentials = clientCredentialsRequest.execute();
@@ -33,6 +42,15 @@ public class SpotifyUtils {
         } catch (IOException | SpotifyWebApiException | ParseException e) {
             e.printStackTrace();
         }
+    }
+
+    private static boolean handleUnauthorizedException(Exception e) {
+        if (e instanceof UnauthorizedException) {
+            refreshAccessToken();
+
+            return true;
+        }
+        return false;
     }
 
     // Regular expression to match a Spotify URL
@@ -121,26 +139,17 @@ public class SpotifyUtils {
         }
 
         try {
-            final Track track = spotifyApi.getTrack(trackId).build().execute();
+            Track track = spotifyApi.getTrack(trackId).build().execute();
 
-            try {
-                Redis.jedis.setex("spotify:" + trackId,
-                        Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()), Utils.gson.toJson(track));
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+            addCacheToRedis("spotify:" + trackId, track);
 
             return track;
         } catch (IOException | SpotifyWebApiException | ParseException e) {
-
-            if (e instanceof UnauthorizedException) {
+            if (handleUnauthorizedException(e)) {
                 try {
-                    ClientCredentialsRequest clientCredentialsRequest = spotifyApi.clientCredentials().build();
-                    ClientCredentials clientCredentials = clientCredentialsRequest.execute();
+                    Track track = spotifyApi.getTrack(trackId).build().execute();
 
-                    spotifyApi.setAccessToken(clientCredentials.getAccessToken());
-
-                    final Track track = spotifyApi.getTrack(trackId).build().execute();
+                    addCacheToRedis("spotify:" + trackId, track);
 
                     return track;
                 } catch (IOException | SpotifyWebApiException | ParseException ex) {
@@ -154,27 +163,46 @@ public class SpotifyUtils {
         }
     }
 
-    public static Paging<PlaylistTrack> getPlaylist(String url) {
+    public static List<PlaylistTrack> getPlaylist(String url) {
         String playlistId = extractPlaylistId(url);
+
+        try {
+            String cachedTrack = Redis.connected ? Redis.jedis.get("spotify:" +
+                    playlistId) : null;
+
+            if (cachedTrack != null) {
+                System.out.println("Using cached track info for " + playlistId);
+
+                Type listType = new TypeToken<List<PlaylistTrack>>() {
+                }.getType();
+
+                return Utils.gson.fromJson(cachedTrack, listType);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
         GetPlaylistsItemsRequest request = spotifyApi.getPlaylistsItems(playlistId).build();
 
         try {
-            final Paging<PlaylistTrack> playlist = request.execute();
+            Paging<PlaylistTrack> playlist = request.execute();
 
-            return playlist;
+            List<PlaylistTrack> trackList = Arrays.asList(playlist.getItems());
+
+            addCacheToRedis("spotify:" + playlistId, trackList);
+
+            return trackList;
         } catch (IOException | SpotifyWebApiException | ParseException e) {
 
-            if (e instanceof UnauthorizedException) {
+            if (handleUnauthorizedException(e)) {
                 try {
-                    ClientCredentialsRequest clientCredentialsRequest = spotifyApi.clientCredentials().build();
-                    ClientCredentials clientCredentials = clientCredentialsRequest.execute();
-
-                    spotifyApi.setAccessToken(clientCredentials.getAccessToken());
-
                     final Paging<PlaylistTrack> playlist = request.execute();
 
-                    return playlist;
+                    List<PlaylistTrack> trackList = Arrays.asList(playlist.getItems());
+
+                    addCacheToRedis("spotify:" + playlistId, trackList);
+
+                    return trackList;
                 } catch (IOException | SpotifyWebApiException | ParseException ex) {
                     ex.printStackTrace();
                 }
@@ -183,6 +211,15 @@ public class SpotifyUtils {
             e.printStackTrace();
 
             return null;
+        }
+    }
+
+    public static void addCacheToRedis(String key, Object value) {
+        try {
+            Redis.jedis.setex(key, Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
+                    Utils.gson.toJson(value));
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 }

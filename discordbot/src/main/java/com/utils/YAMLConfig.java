@@ -50,5 +50,6 @@ public class YAMLConfig {
         config = obj;
 
         System.out.println(Color.print("GREEN", "Config loaded!"));
+        System.out.println(Color.print("GREEN", "Config: cacheDuration = " + config.get("cacheDuration")));
     }
 }

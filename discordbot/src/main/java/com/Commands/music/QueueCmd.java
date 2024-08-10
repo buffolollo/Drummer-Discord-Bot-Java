@@ -10,7 +10,12 @@ import com.AudioClasses.Queue;
 import com.utils.Command;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import net.dv8tion.jda.api.events.message.react.MessageReactionAddEvent;
+import net.dv8tion.jda.api.events.message.react.MessageReactionRemoveEvent;
+import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 public class QueueCmd implements Command {
 
@@ -29,63 +34,74 @@ public class QueueCmd implements Command {
             return;
         }
 
-        @SuppressWarnings("unchecked")
-        ArrayList<Song> songsInQueue = (ArrayList<Song>) queue.getSongs().clone();
+        // @SuppressWarnings("unchecked")
+        // ArrayList<Song> songsInQueue = (ArrayList<Song>) queue.getSongs().clone();
 
-        songsInQueue.remove(0);
+        ArrayList<EmbedBuilder> embeds = embedGenerator(queue);
 
-        int totalSongs = songsInQueue.size();
-        int pageCount = (int) Math.ceil((double) totalSongs / 10);
-        int currentPage = 1;
-
-        // Handle page navigation
-        if (args.length > 0) {
-            try {
-                currentPage = Integer.parseInt(args[0]);
-
-                if (currentPage < 1 || currentPage > pageCount) {
-                    event.getChannel().sendMessage("Invalid page number.").queue();
-
-                    return;
-                }
-            } catch (NumberFormatException e) {
-                event.getChannel().sendMessage("Invalid page number.").queue();
-
-                return;
-            }
+        if (queue.getSongs().size() < 12) {
+            event.getChannel().sendMessage("Songs: " + (queue.getSongs().size() - 1))
+                    .addEmbeds(embeds.get(0).build()).queue();
+            return;
         }
 
-        Song currentlyPlaying = queue.getCurrentSong();
+        Message message = event.getChannel()
+                .sendMessage("Songs: " + (queue.getSongs().size() - 1) + "\nQueue page: " + 1)
+                .addEmbeds(embeds.get(0).build())
+                .complete();
 
-        StringBuilder songsBuilder = new StringBuilder();
-        EmbedBuilder embed = new EmbedBuilder();
+        Emoji emoji = Emoji.fromUnicode("⬅️");
+        Emoji emoji2 = Emoji.fromUnicode("➡️");
 
-        embed.setColor(0x006400);
-        embed.setAuthor("Queue", "https://img.icons8.com/color/2x/rhombus-loader.gif");
-        embed.setThumbnail(currentlyPlaying.getThumbnail());
+        message.addReaction(emoji).complete();
+        message.addReaction(emoji2).complete();
 
-        int start = (currentPage - 1) * 10;
+        event.getJDA().addEventListener(new Collector(event.getMessage(), message, embeds, queue));
+    }
 
-        for (int i = start; i < start + 10; i++) {
-            if (i >= totalSongs) {
-                break;
+    private ArrayList<EmbedBuilder> embedGenerator(Queue queue) {
+        ArrayList<EmbedBuilder> embeds = new ArrayList<>();
+
+        Song currentSong = queue.getCurrentSong();
+        String thumbnail = currentSong.getThumbnail();
+
+        int songs = queue.getSongs().size() < 11 ? queue.getSongs().size() : 11;
+
+        System.out.println("Songs: " + songs);
+
+        for (int i = 1; i < queue.getSongs().size(); i += 10) {
+            if (songs > queue.getSongs().size()) {
+                songs = queue.getSongs().size();
             }
 
-            Song song = songsInQueue.get(i);
+            ArrayList<Song> songsInQueue = new ArrayList<>(queue.getSongs().subList(i, songs));
 
-            songsBuilder.append(i + 1).append(".").append(" [").append(song.getTitle()).append("](")
-                    .append(song.getUrl()).append(")\n");
+            songs += 10;
+            int j = i;
+
+            EmbedBuilder embed = new EmbedBuilder();
+
+            embed.setColor(0x006400);
+            embed.setAuthor("Queue", "https://img.icons8.com/color/2x/rhombus-loader.gif");
+            embed.setThumbnail(thumbnail);
+
+            StringBuilder songsBuilder = new StringBuilder();
+
+            for (Song song : songsInQueue) {
+                songsBuilder.append(j).append(".").append(" [").append(song.getTitle()).append("](")
+                        .append(song.getUrl()).append(")\n");
+
+                j++;
+            }
+
+            embed.setDescription(
+                    "Now playing:\n[" + currentSong.getTitle() + "](" + currentSong.getUrl() + ")\n\nQueue:\n"
+                            + songsBuilder.toString());
+
+            embeds.add(embed);
         }
 
-        embed.setDescription(
-                "Now Playing:\n[" + currentlyPlaying.getTitle() + "](" + currentlyPlaying.getUrl() + ")\n\nQueue:\n"
-                        + songsBuilder.toString());
-
-        event.getChannel()
-                .sendMessage("Songs: " + (queue.getSongs().size() - 1) + "\nPage: " + currentPage + " of " + pageCount)
-                .addEmbeds(embed.build())
-                .queue();
-
+        return embeds;
     }
 
     @Override
@@ -106,5 +122,71 @@ public class QueueCmd implements Command {
     @Override
     public List<String> getAliases() {
         return Arrays.asList("q");
+    }
+
+    private class Collector extends ListenerAdapter {
+        Message messageBot, messageAuthor;
+        ArrayList<EmbedBuilder> embeds;
+        Queue queue;
+        int currentPage = 0;
+
+        public Collector(Message messageAuthor, Message messageBot, ArrayList<EmbedBuilder> embeds, Queue queue) {
+            this.messageAuthor = messageAuthor;
+            this.messageBot = messageBot;
+            this.embeds = embeds;
+            this.queue = queue;
+        }
+
+        @SuppressWarnings("null")
+        @Override
+        public void onMessageReactionAdd(MessageReactionAddEvent event) {
+
+            if (!event.getMessageId().equals(messageBot.getId()) || event.getUser().isBot()) {
+                return;
+            }
+
+            if (!messageAuthor.getAuthor().getId().equals(event.getUser().getId())) {
+                return;
+            }
+
+            switch (event.getReaction().getEmoji().getName()) {
+                case "⬅️": {
+                    if (currentPage == 0) {
+                        return;
+                    }
+
+                    currentPage--;
+
+                    messageBot
+                            .editMessage("Songs: " + (queue.getSongs().size() - 1) + "\nQueue page: "
+                                    + (currentPage + 1) + "/"
+                                    + embeds.size())
+                            .setEmbeds(embeds.get(currentPage).build()).complete();
+
+                    break;
+                }
+
+                case "➡️": {
+                    if (currentPage == embeds.size() - 1) {
+                        return;
+                    }
+
+                    currentPage++;
+
+                    messageBot
+                            .editMessage("Songs: " + (queue.getSongs().size() - 1) + "\nQueue page: "
+                                    + (currentPage + 1) + "/"
+                                    + embeds.size())
+                            .setEmbeds(embeds.get(currentPage).build()).complete();
+
+                    break;
+                }
+
+                default:
+                    break;
+            }
+
+            event.getReaction().removeReaction(event.getUser()).queue();
+        }
     }
 }
