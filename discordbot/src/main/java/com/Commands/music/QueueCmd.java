@@ -14,7 +14,6 @@ import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.react.MessageReactionAddEvent;
-import net.dv8tion.jda.api.events.message.react.MessageReactionRemoveEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 public class QueueCmd implements Command {
@@ -34,9 +33,6 @@ public class QueueCmd implements Command {
             return;
         }
 
-        // @SuppressWarnings("unchecked")
-        // ArrayList<Song> songsInQueue = (ArrayList<Song>) queue.getSongs().clone();
-
         ArrayList<EmbedBuilder> embeds = embedGenerator(queue);
 
         if (queue.getSongs().size() < 12) {
@@ -46,7 +42,7 @@ public class QueueCmd implements Command {
         }
 
         Message message = event.getChannel()
-                .sendMessage("Songs: " + (queue.getSongs().size() - 1) + "\nQueue page: " + 1)
+                .sendMessage("Songs: " + (queue.getSongs().size() - 1) + "\nQueue page: " + 1 + "/" + embeds.size())
                 .addEmbeds(embeds.get(0).build())
                 .complete();
 
