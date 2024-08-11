@@ -23,6 +23,7 @@ public class Urls {
      */
     public static String extractVideoId(String url) {
         Matcher matcher = VIDEO_ID_PATTERN.matcher(url);
+        
         if (matcher.find()) {
             return matcher.group(2);
         } else {
@@ -40,7 +41,9 @@ public class Urls {
         if (url == null || url.isEmpty()) {
             return false;
         }
+
         Matcher matcher = YOUTUBE_URL_PATTERN.matcher(url);
+
         return matcher.matches();
     }
 }

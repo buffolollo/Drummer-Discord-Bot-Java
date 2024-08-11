@@ -63,8 +63,6 @@ public class QueueCmd implements Command {
 
         int songs = queue.getSongs().size() < 11 ? queue.getSongs().size() : 11;
 
-        System.out.println("Songs: " + songs);
-
         for (int i = 1; i < queue.getSongs().size(); i += 10) {
             if (songs > queue.getSongs().size()) {
                 songs = queue.getSongs().size();
@@ -136,7 +134,6 @@ public class QueueCmd implements Command {
         @SuppressWarnings("null")
         @Override
         public void onMessageReactionAdd(MessageReactionAddEvent event) {
-
             if (!event.getMessageId().equals(messageBot.getId()) || event.getUser().isBot()) {
                 return;
             }
@@ -182,7 +179,9 @@ public class QueueCmd implements Command {
                     break;
             }
 
-            event.getReaction().removeReaction(event.getUser()).queue();
+            event.getReaction()
+                    .removeReaction(event.getUser() != null ? event.getUser() : event.retrieveUser().complete())
+                    .queue();
         }
     }
 }

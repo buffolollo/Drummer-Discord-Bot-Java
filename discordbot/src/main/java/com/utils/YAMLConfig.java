@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.Map;
+import java.util.Scanner;
 import org.yaml.snakeyaml.Yaml;
 
 public class YAMLConfig {
@@ -38,9 +39,6 @@ public class YAMLConfig {
             System.out.println(Color.print("GREEN", "Config created!"));
         }
 
-        // InputStream in =
-        // YAMLConfig.class.getClassLoader().getResourceAsStream("config.yml");
-
         configFile = new File("config.yml");
 
         InputStream in = new FileInputStream(configFile);
@@ -50,6 +48,5 @@ public class YAMLConfig {
         config = obj;
 
         System.out.println(Color.print("GREEN", "Config loaded!"));
-        System.out.println(Color.print("GREEN", "Config: cacheDuration = " + config.get("cacheDuration")));
     }
 }

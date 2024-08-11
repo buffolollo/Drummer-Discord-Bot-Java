@@ -17,19 +17,12 @@ public class Disconnect implements Command {
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         Queue queue = Queues.getQueue(event.getGuild().getId());
 
-        if (queue == null) {
-            Member bot = event.getGuild().getMemberById(client.getSelfUser().getId());
+        Member bot = event.getGuild().getMemberById(client.getSelfUser().getId());
 
-            if (bot.getVoiceState().getChannel() == null) {
-                Resmessage.error(event, "**I'm not connected to a voice channel :x:**");
-                return;
-            }
-
-            Resmessage.send(event, "**Disconnected from voice channel :white_check_mark:**");
+        if (bot.getVoiceState().getChannel() == null) {
+            Resmessage.error(event, "**I'm not connected to a voice channel :x:**");
         } else {
             try {
-                queue.getAudioHandler().destroy();
-
                 event.getGuild().getAudioManager().closeAudioConnection();
 
                 event.getGuild().getAudioManager().setSendingHandler(null);
@@ -37,8 +30,11 @@ public class Disconnect implements Command {
                 Resmessage.send(event, "**Disconnected from voice channel :white_check_mark:**");
             } catch (Exception e) {
                 System.out.println("An error occurred while trying to disconnect from the voice channel.");
+                e.printStackTrace();
             }
+        }
 
+        if (queue != null) {
             Queues.removeQueue(event.getGuild().getId());
         }
     }

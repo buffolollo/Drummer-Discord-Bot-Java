@@ -1,6 +1,7 @@
 package com.Events;
 
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -11,6 +12,7 @@ import java.util.concurrent.Executors;
 import com.AudioClasses.Queues;
 import com.utils.Command;
 import com.utils.CommandHandler;
+import com.utils.YAMLConfig;
 
 public class CommandListener extends ListenerAdapter {
     private final static ExecutorService executorService = Executors.newFixedThreadPool(20);
@@ -41,6 +43,17 @@ public class CommandListener extends ListenerAdapter {
                     return;
                 }
 
+                if (command.isID() && !event.getAuthor().getId().equals(YAMLConfig.config.get("id"))) {
+                    return;
+                }
+
+                if (command.isAdmin() && !event.getMember().hasPermission(Permission.ADMINISTRATOR)) {
+                    event.getChannel()
+                            .sendMessage("**You must have the `Administrator` permission to use this command :x:**")
+                            .queue();
+                    return;
+                }
+
                 if (command.needVoice()) {
                     if (event.getMember().getVoiceState().getChannel() == null) {
                         event.getChannel().sendMessage("**You must be in a voice channel to use this command :x:**")
@@ -55,7 +68,7 @@ public class CommandListener extends ListenerAdapter {
                         if (!bot.getVoiceState().getChannel().equals(event.getMember().getVoiceState().getChannel())) {
                             event.getChannel()
                                     .sendMessage(
-                                            "**You must be in the same voice channel as me to use this command :x:**")
+                                            "**The bot is playing in another voice channel!**")
                                     .queue();
 
                             return;
@@ -90,7 +103,7 @@ public class CommandListener extends ListenerAdapter {
         } catch (Exception e) {
             e.printStackTrace();
 
-            event.getChannel().sendMessage("An error occurred while executing the command.").queue();
+            event.getChannel().sendMessage("There was an error trying to execute that command!").queue();
         }
 
     }

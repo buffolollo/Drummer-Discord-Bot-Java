@@ -14,4 +14,12 @@ public interface Command {
     String getName();
 
     List<String> getAliases();
+
+    default boolean isID() {
+        return false;
+    }
+
+    default boolean isAdmin() {
+        return false;
+    }
 }

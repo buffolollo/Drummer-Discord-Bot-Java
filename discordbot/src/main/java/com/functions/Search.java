@@ -7,7 +7,6 @@ import java.util.concurrent.ExecutionException;
 import com.AudioClasses.SongData;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import se.michaelthelin.spotify.model_objects.specification.ArtistSimplified;
-import se.michaelthelin.spotify.model_objects.specification.Paging;
 import se.michaelthelin.spotify.model_objects.specification.PlaylistTrack;
 import se.michaelthelin.spotify.model_objects.specification.Track;
 
@@ -27,7 +26,6 @@ public class Search {
 
         // YOUTUBE URL
         if (Urls.isYouTubeURL(query)) {
-
             String videoId = Urls.extractVideoId(query);
 
             SongData songData = YoutubeUtils.getSongDataByVideoId(videoId);

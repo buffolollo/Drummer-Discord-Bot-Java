@@ -35,6 +35,11 @@ public class Reload implements Command {
     }
 
     @Override
+    public boolean isID() {
+        return true;
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("rl");
     }

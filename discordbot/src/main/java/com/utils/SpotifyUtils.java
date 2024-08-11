@@ -1,9 +1,11 @@
 package com.utils;
 
-import com.google.gson.reflect.TypeToken;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import java.io.IOException;
-import java.lang.reflect.Type;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -167,16 +169,23 @@ public class SpotifyUtils {
         String playlistId = extractPlaylistId(url);
 
         try {
-            String cachedTrack = Redis.connected ? Redis.jedis.get("spotify:" +
+            String cachedPlaylist = Redis.connected ? Redis.jedis.get("spotify:" +
                     playlistId) : null;
 
-            if (cachedTrack != null) {
-                System.out.println("Using cached track info for " + playlistId);
+            if (cachedPlaylist != null) {
+                System.out.println("Using cached playlist info for " + playlistId);
 
-                Type listType = new TypeToken<List<PlaylistTrack>>() {
-                }.getType();
+                JsonArray jsonArray = JsonParser.parseString(cachedPlaylist).getAsJsonArray();
 
-                return Utils.gson.fromJson(cachedTrack, listType);
+                List<PlaylistTrack> trackList = new ArrayList<>();
+
+                for (JsonElement jsonElement : jsonArray) {
+                    PlaylistTrack track = Utils.gson.fromJson(jsonElement, PlaylistTrack.class);
+
+                    trackList.add(track);
+                }
+
+                return trackList;
             }
         } catch (Exception e) {
             e.printStackTrace();

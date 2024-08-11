@@ -27,6 +27,11 @@ public class Test implements Command {
     }
 
     @Override
+    public boolean isID() {
+        return true;
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

@@ -3,6 +3,7 @@ package com.AudioClasses;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import com.google.gson.Gson;
 import com.utils.MyAudioSendHandler;
 
@@ -83,7 +84,7 @@ public class Queue {
      */
 
     public Song removeSong(int index) {
-        if (index < 1 || index >= songs.size() - 1) {
+        if (index < 1 || index > songs.size() - 1) {
             return null;
         }
 
@@ -147,18 +148,18 @@ public class Queue {
 
     // Shuffle the queue
     public void shuffle() {
-        if (songs.size() < 2) {
+        if (songs.size() < 3) {
             return;
         }
 
-        for (int i = songs.size() - 1; i > 0; i--) {
-            int randomIndex = (int) (Math.random() * (i + 1));
+        Random random = new Random();
+        for (int i = songs.size() - 1; i > 1; i--) { // Start shuffling from index 1 non posso cambiare il primo
+                                                     // elemendo essendo la canzone corrente
+            int randomIndex = 1 + random.nextInt(i);
 
-            if (randomIndex != 0) {
-                Song temp = songs.get(i);
-                songs.set(i, songs.get(randomIndex));
-                songs.set(randomIndex, temp);
-            }
+            Song temp = songs.get(i);
+            songs.set(i, songs.get(randomIndex));
+            songs.set(randomIndex, temp);
         }
     }
 
