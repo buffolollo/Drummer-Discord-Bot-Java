@@ -1,9 +1,14 @@
 package com.Commands.utils;
 
+import com.utils.Color;
 import com.utils.Command;
 import java.util.Arrays;
 import java.util.List;
+import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
 public class Report implements Command {
@@ -17,7 +22,7 @@ public class Report implements Command {
             return;
         }
 
-        String error = String.join("%20", args);
+        String error = String.join(" ", args);
         String author = event.getAuthor().getName();
         String authorId = event.getAuthor().getId();
         String channelName = event.getChannel().getName();
@@ -40,6 +45,29 @@ public class Report implements Command {
 
         try {
             Runtime.getRuntime().exec(command);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        EmbedBuilder embed = new EmbedBuilder();
+        embed.setTitle("🚨 New Error Report");
+        embed.setDescription("An error has been reported by a user. Details are as follows:");
+        embed.addField("Reported Error", error, false);
+        embed.addField("Reported by", author + " (ID: " + authorId + ")", false);
+        embed.addField("Channel", channelName, false);
+        embed.addField("Server", serverName, false);
+        embed.addField("Timestamp", java.time.LocalDateTime.now().toString(), false);
+        embed.setColor(0xed2121); // Setting the embed color to red for error
+        embed.setFooter("Error reporting system", event.getJDA().getSelfUser().getEffectiveAvatarUrl());
+
+        TextChannel channel = client.getTextChannelById("1273257315717349468");
+
+        try {
+            if (channel == null) {
+                throw new Exception("Channel not found");
+            }
+
+            channel.sendMessage("<@690637465341526077>").addEmbeds(embed.build()).queue();
         } catch (Exception e) {
             e.printStackTrace();
         }
