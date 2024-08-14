@@ -17,6 +17,8 @@ public class PlayStream {
 
         AudioChannel channel = message.getMember().getVoiceState().getChannel();
 
+        queue.setAudioChannel(channel);
+
         MyAudioSendHandler audioHandler = null;
 
         try {

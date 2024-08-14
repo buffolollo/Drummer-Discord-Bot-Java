@@ -31,7 +31,7 @@ public class BotApi {
                     return;
                 }
 
-                res.send(queue.geSongJson());
+                res.send(queue.getSongJson());
             });
 
             api.get("/queue/:id/:test", (req, res) -> {

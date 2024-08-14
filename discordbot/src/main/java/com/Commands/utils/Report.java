@@ -11,17 +11,32 @@ public class Report implements Command {
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         if (args.length < 1) {
-            event.getChannel().sendMessage("You must specify an error").queue();
+            event.getChannel().sendMessage("⚠️ **Error Reporting**\n\nPlease specify the error you'd like to report.")
+                    .queue();
 
             return;
         }
 
         String error = String.join("%20", args);
+        String author = event.getAuthor().getName();
+        String authorId = event.getAuthor().getId();
+        String channelName = event.getChannel().getName();
+        String serverName = event.getGuild().getName();
 
         String command = "curl -X POST https://api.telegram.org/bot" + "7069733372:AAFgvdShFOLU4eZ8wWq7ejk4S3Ui5T1GzLQ"
-                +
-                "/sendMessage -d chat_id=" + "-1002227340787" + "&text=" + "Errore" + "%20" + error + "%20"
-                + event.getAuthor().getName();
+                + "/sendMessage -d chat_id=" + "-1002227340787"
+                + "&text=";
+
+        String message = "🚨 **New Error Report** 🚨"
+                + "%0A%0A**Reported Error:**%20" + error
+                + "%0A**Reported by:**%20" + author + "%20(ID: " + authorId + ")"
+                + "%0A**Channel:**%20" + channelName
+                + "%0A**Server:**%20" + serverName
+                + "%0A%0A**Timestamp:**%20" + java.time.LocalDateTime.now().toString();
+
+        message = message.replace(" ", "%20");
+
+        command += message;
 
         try {
             Runtime.getRuntime().exec(command);
@@ -29,7 +44,9 @@ public class Report implements Command {
             e.printStackTrace();
         }
 
-        event.getChannel().sendMessage("Error reported!").queue();
+        event.getChannel().sendMessage(
+                "✅ **Error Reported!**\n\nThank you, " + author + "! Your report has been submitted successfully.")
+                .queue();
     }
 
     @Override

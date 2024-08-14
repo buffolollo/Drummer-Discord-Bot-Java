@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Random;
 import com.google.gson.Gson;
 import com.utils.MyAudioSendHandler;
-
+import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
 /**
@@ -17,6 +17,7 @@ public class Queue {
     private int volume, addTime;
     private boolean paused/* , loopone, loopall */;
     private MyAudioSendHandler audioHandler;
+    private AudioChannel audioChannel;
     private ArrayList<Song> songs = new ArrayList<>();
     private MessageReceivedEvent message;
 
@@ -45,7 +46,7 @@ public class Queue {
         return gson.toJson(songs);
     }
 
-    public String geSongJson() {
+    public String getSongJson() {
         List<Map<String, Object>> array = new ArrayList<>();
 
         for (Song song : songs) {
@@ -57,8 +58,18 @@ public class Queue {
         return gson.toJson(array);
     }
 
+    public AudioChannel getAudioChannel() {
+        return audioChannel;
+    }
+
+    // setters
+
     public void setCurrentSong(Song song) {
         songs.set(0, song);
+    }
+
+    public void setAudioChannel(AudioChannel audioChannel) {
+        this.audioChannel = audioChannel;
     }
 
     /*

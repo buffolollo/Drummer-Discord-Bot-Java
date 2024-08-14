@@ -57,7 +57,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
     String url = currentSong.getStreamUrl();
 
     String[] ffmpegCommand = new String[] {
-        "ffmpeg",
+        YAMLConfig.config.get("ffmpegPath").toString(),
     };
 
     if (seek > 0) {

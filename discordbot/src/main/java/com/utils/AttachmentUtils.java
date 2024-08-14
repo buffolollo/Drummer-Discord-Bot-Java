@@ -29,7 +29,7 @@ public class AttachmentUtils {
     @SuppressWarnings("resource")
     public static CompletableFuture<SongData> createSongData(String filePath) {
         String[] command = {
-                "ffprobe",
+                YAMLConfig.config.get("ffprobePath").toString(),
                 "-v", "error",
                 "-show_entries", "format=duration",
                 "-of", "default=noprint_wrappers=1:nokey=1",

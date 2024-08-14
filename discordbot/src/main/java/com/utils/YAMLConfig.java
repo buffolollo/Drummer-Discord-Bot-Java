@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.Map;
-import java.util.Scanner;
 import org.yaml.snakeyaml.Yaml;
 
 public class YAMLConfig {

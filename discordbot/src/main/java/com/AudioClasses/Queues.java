@@ -15,6 +15,10 @@ public class Queues {
         return queues.get(guildId);
     }
 
+    public static Map<String, Queue> getQueues() {
+        return queues;
+    }
+
     public static boolean addQueue(String guildId, Queue queue) {
         if (hasQueue(guildId)) {
             return false;

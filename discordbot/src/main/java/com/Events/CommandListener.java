@@ -33,7 +33,7 @@ public class CommandListener extends ListenerAdapter {
 
             String message = event.getMessage().getContentRaw();
 
-            if (message.startsWith("&")) {
+            if (message.startsWith(YAMLConfig.config.get("prefix").toString())) {
                 String[] commandArgs = message.substring(1).split(" ");
                 String commandName = commandArgs[0].toLowerCase();
 
