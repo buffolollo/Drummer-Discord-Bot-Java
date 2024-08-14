@@ -36,6 +36,7 @@
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/Clearqueue.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/AudioClasses/Queue.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/utils/SongType.java
+/home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Events/QueueEvents.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/utils/Utils.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/utils/Reload.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/SearchCmd.java
