@@ -40,8 +40,6 @@ public class QueueEvents extends ListenerAdapter {
                 e.printStackTrace();
             }
         }
-
-        // throw new UnsupportedOperationException("Unimplemented method 'onEvent'");
     }
 
     @SuppressWarnings("null")

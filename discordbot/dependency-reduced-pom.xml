@@ -5,6 +5,7 @@
   <artifactId>discordbot</artifactId>
   <version>1.0</version>
   <build>
+    <finalName>discordbot</finalName>
     <plugins>
       <plugin>
         <groupId>com.hubspot.maven.plugins</groupId>

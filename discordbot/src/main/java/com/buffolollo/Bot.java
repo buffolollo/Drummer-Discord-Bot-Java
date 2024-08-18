@@ -34,6 +34,7 @@ public class Bot {
         Redis.connect();
 
         try {
+            YoutubeUtils.jda = jda;
             YoutubeUtils.createService();
 
             System.out.println(Color.print("GREEN", "Youtube service created"));

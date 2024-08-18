@@ -1,4 +1,4 @@
-package com.Commands.utils;
+package com.Commands.admin;
 
 import com.utils.Command;
 import java.lang.management.ManagementFactory;

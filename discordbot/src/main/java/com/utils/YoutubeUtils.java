@@ -8,6 +8,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import com.AudioClasses.BaseSongData;
 import com.AudioClasses.SongData;
 import com.github.kiulian.downloader.YoutubeDownloader;
@@ -29,6 +32,8 @@ import com.google.api.services.youtube.model.SearchResult;
 import it.buffolollo.YouTubeSearcher;
 
 public class YoutubeUtils {
+    public static boolean youtubeRequestFinished = false;
+    public static JDA jda;
     private static YouTube youtubeService;
 
     private static final String APPLICATION_NAME = "discord youtube searcher";
@@ -140,6 +145,23 @@ public class YoutubeUtils {
             SearchListResponse response = request.execute();
             List<SearchResult> results = response.getItems();
 
+            if (youtubeRequestFinished) {
+                youtubeRequestFinished = false;
+
+                EmbedBuilder eb = new EmbedBuilder();
+                eb.setTitle("Youtube API request enabled");
+                eb.setDescription("The bot has enabled the Youtube API request again");
+                eb.setTimestamp(Instant.now());
+                eb.setColor(0x006400);
+                eb.setFooter("Youtube API request enabled", jda.getSelfUser().getAvatarUrl());
+
+                TextChannel channel = jda.getTextChannelById("989248408856444988");
+
+                if (channel != null) {
+                    channel.sendMessageEmbeds(eb.build()).queue();
+                }
+            }
+
             if (results.isEmpty()) {
                 return null;
             }
@@ -171,6 +193,24 @@ public class YoutubeUtils {
         } catch (GoogleJsonResponseException e) {
             if (e.getStatusCode() == 403 && e.getDetails().getErrors().stream()
                     .anyMatch(error -> "quotaExceeded".equals(error.getReason()))) {
+
+                if (!youtubeRequestFinished) {
+                    youtubeRequestFinished = true;
+
+                    EmbedBuilder eb = new EmbedBuilder();
+                    eb.setTitle("Youtube API request finished");
+                    eb.setDescription("The bot has finished the Youtube API request");
+                    eb.setTimestamp(Instant.now());
+                    eb.setColor(0xFF0000);
+                    eb.setFooter("Youtube API request finished", jda.getSelfUser().getAvatarUrl());
+
+                    TextChannel channel = jda.getTextChannelById("989248408856444988");
+
+                    if (channel != null) {
+                        channel.sendMessageEmbeds(eb.build()).queue();
+                    }
+                }
+
                 YouTubeSearcher searcher = new YouTubeSearcher(1);
 
                 ArrayList<it.buffolollo.VideoDetails> searchResults = searcher.searchByVideoName(query);
