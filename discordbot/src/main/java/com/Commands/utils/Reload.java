@@ -40,6 +40,11 @@ public class Reload implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "reload commands";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("rl");
     }

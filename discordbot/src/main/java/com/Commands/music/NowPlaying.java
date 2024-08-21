@@ -73,6 +73,11 @@ public class NowPlaying implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Shows the currently playing song";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("np");
     }

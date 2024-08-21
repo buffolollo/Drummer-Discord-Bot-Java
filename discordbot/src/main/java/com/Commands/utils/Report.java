@@ -93,6 +93,11 @@ public class Report implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Report a bug / error / issue to the developer.";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("error", "bug");
     }

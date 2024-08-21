@@ -39,6 +39,11 @@ public class Skip implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Skip the current song";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("sk");
 

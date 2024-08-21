@@ -41,6 +41,11 @@ public class Ping implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Ping";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

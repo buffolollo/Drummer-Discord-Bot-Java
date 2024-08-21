@@ -51,6 +51,11 @@ public class Servers implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Show all servers where the bot is";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

@@ -35,6 +35,11 @@ public class Clearqueue implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Clear the queue";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("cq");
     }

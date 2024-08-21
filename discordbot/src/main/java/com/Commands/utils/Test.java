@@ -32,6 +32,11 @@ public class Test implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Test command";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

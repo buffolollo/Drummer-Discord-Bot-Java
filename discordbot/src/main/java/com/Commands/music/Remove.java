@@ -53,6 +53,11 @@ public class Remove implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Remove a song from the queue";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("rm");
     }

@@ -65,6 +65,11 @@ public class Seek implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Seeks to a specific time in the song";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

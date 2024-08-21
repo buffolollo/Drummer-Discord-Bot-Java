@@ -45,6 +45,11 @@ public class createEmbed implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "useless";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

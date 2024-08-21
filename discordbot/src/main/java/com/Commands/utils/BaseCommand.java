@@ -28,6 +28,11 @@ public class BaseCommand implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "This is the base command";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

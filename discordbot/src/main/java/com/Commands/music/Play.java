@@ -68,12 +68,16 @@ public class Play implements Command {
 
     @Override
     public String getName() {
-        return "p";
+        return "play";
+    }
+
+    @Override
+    public String getDescription() {
+        return "Plays a song";
     }
 
     @Override
     public List<String> getAliases() {
-        return Arrays.asList("ppp", "pppp", "ppppp", "pppppp", "ppppppp", "pppppppp", "ppppppppp", "pppppppppp",
-                "ppppppppppp");
+        return Arrays.asList("p");
     }
 }

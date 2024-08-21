@@ -71,6 +71,11 @@ public class SearchCmd implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Search for a song";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("sea");
     }

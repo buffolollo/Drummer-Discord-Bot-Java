@@ -94,6 +94,12 @@
             <version>2.2</version>
         </dependency>
         <!--  -->
+        <dependency>
+            <groupId>com.github.LowLevelSubmarine</groupId>
+            <artifactId>GeniusLyricsAPI</artifactId>
+            <version>1.0.3</version>
+        </dependency>
+        <!--  -->
 
         <!-- BUFFOLOLLO DEPENDDENCY -->
         <dependency>
@@ -110,9 +116,6 @@
         <!--  -->
 
         <!-- YOUTUBE - GOOGLE DEPENDENCIES -->
-
-        <!--  -->
-
         <!-- Google API Client -->
         <dependency>
             <groupId>com.google.api-client</groupId>

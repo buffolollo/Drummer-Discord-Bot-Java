@@ -55,6 +55,11 @@ public class Queues implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Show the queues servers";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("qs");
     }

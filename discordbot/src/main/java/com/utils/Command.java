@@ -15,6 +15,8 @@ public interface Command {
 
     List<String> getAliases();
 
+    String getDescription();
+
     default boolean isID() {
         return false;
     }

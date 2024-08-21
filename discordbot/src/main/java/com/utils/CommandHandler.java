@@ -64,4 +64,8 @@ public class CommandHandler {
     public static Command getCommand(String name) {
         return commands.get(name.toLowerCase());
     }
+
+    public static Map<String, Command> getCommands() {
+        return commands;
+    }
 }

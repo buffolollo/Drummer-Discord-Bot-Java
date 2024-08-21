@@ -65,6 +65,11 @@ public class Swap implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Swap two songs in the queue";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("sw");
     }

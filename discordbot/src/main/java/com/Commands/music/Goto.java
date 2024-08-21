@@ -52,6 +52,11 @@ public class Goto implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Go to a specific song in the queue";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

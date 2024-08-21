@@ -40,6 +40,11 @@ public class Shuffle implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Shuffle the queue";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("sh");
     }

@@ -114,6 +114,11 @@ public class QueueCmd implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Shows the current queue";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("q");
     }

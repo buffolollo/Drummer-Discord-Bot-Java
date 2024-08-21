@@ -58,6 +58,11 @@ public class CheckFFmpeg implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Check if FFmpeg is installed";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("chf", "chffmpeg");
     }

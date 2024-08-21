@@ -55,6 +55,11 @@ public class Disconnect implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Disconnect the bot from the voice channel";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("dis");
     }

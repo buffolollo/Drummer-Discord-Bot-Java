@@ -52,6 +52,11 @@ public class Stats implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Show bot stats";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }

@@ -39,6 +39,11 @@ public class Resume implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Resume the player";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("res");
     }

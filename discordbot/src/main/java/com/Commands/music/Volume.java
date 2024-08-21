@@ -59,6 +59,11 @@ public class Volume implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Shows or sets the volume";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("vol");
     }

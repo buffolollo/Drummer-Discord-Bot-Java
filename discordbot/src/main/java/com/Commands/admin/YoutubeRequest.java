@@ -54,6 +54,11 @@ public class YoutubeRequest implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Show the status of the youtube request";
+    }
+
+    @Override
     public List<String> getAliases() {
         return Arrays.asList("ytrequest", "ytreq", "ytq");
     }

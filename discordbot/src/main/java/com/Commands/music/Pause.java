@@ -38,6 +38,11 @@ public class Pause implements Command {
     }
 
     @Override
+    public String getDescription() {
+        return "Pause the player";
+    }
+
+    @Override
     public List<String> getAliases() {
         return null;
     }
