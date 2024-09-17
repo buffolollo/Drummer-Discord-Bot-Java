@@ -25,6 +25,8 @@
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/utils/Urls.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/Volume.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/Goto.java
+/home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/utils/Uptime.java
+/home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/utils/RestartBot.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/functions/Search.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Api/BotApi.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/utils/Color.java
@@ -45,9 +47,11 @@
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/utils/Redis.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/Swap.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/Shuffle.java
+/home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/Lyrics.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/utils/Ping.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/Resume.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/admin/Servers.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/music/Seek.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/functions/PlayStream.java
 /home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/utils/MyAudioSendHandler.java
+/home/buffolollo/Other/DiscordBotJava/discordbot/src/main/java/com/Commands/utils/Help.java

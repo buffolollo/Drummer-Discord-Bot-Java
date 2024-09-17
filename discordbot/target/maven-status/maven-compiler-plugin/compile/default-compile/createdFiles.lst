@@ -1,5 +1,6 @@
 com/Commands/utils/Reload.class
 com/utils/SongType$Types.class
+com/Commands/utils/Uptime.class
 com/Commands/music/SearchCmd$Collector$1.class
 com/Api/BotApi.class
 com/Commands/music/QueueCmd.class
@@ -32,6 +33,7 @@ com/AudioClasses/SongData.class
 com/Commands/music/Shuffle.class
 com/Events/CommandListener.class
 com/AudioClasses/Queues.class
+com/Commands/music/Lyrics.class
 com/Commands/music/Seek.class
 com/Commands/admin/Queues.class
 com/Commands/music/SearchCmd$Collector.class
@@ -54,6 +56,8 @@ com/Events/QueueEvents.class
 com/utils/Redis.class
 com/Commands/music/Disconnect.class
 com/Commands/utils/createEmbed.class
+com/Commands/utils/Help.class
 com/Commands/music/Swap.class
+com/Commands/utils/RestartBot.class
 com/Commands/admin/YoutubeRequest.class
 com/Events/Ready.class
