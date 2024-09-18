@@ -34,6 +34,14 @@ public class CommandListener extends ListenerAdapter {
             String message = event.getMessage().getContentRaw();
 
             if (message.startsWith(YAMLConfig.config.get("prefix").toString())) {
+                if (event.getGuild().getId().equals("1099652710086750239")) {
+                    event.getChannel().sendMessage(
+                            "**Since the bot was created due to Joele's incompetence in bot development, Drummer is not working for this server!**")
+                            .queue();
+
+                    return;
+                }
+
                 String[] commandArgs = message.substring(1).split(" ");
                 String commandName = commandArgs[0].toLowerCase();
 
