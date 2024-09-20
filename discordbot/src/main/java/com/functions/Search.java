@@ -73,7 +73,7 @@ public class Search {
             SongData songData = YoutubeUtils.searchSong(q);
 
             if (songData == null) {
-                Resmessage.error(message, "No results found!");
+                Resmessage.error(message, "No results found, try redoing the command!");
 
                 return;
             }

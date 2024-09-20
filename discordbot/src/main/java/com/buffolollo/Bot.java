@@ -8,8 +8,6 @@ import com.utils.EventHandler;
 import com.utils.Redis;
 import com.utils.YAMLConfig;
 import com.utils.YoutubeUtils;
-import java.io.IOException;
-import java.security.GeneralSecurityException;
 import java.util.EnumSet;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
@@ -31,21 +29,22 @@ public class Bot {
 
         EventHandler.registerEvents(jda, "com.Events");
         CommandHandler.registerCommands("com.Commands");
-        Redis.connect();
 
         try {
+            Redis.connect();
+
             YoutubeUtils.jda = jda;
             YoutubeUtils.createService();
 
             System.out.println(Color.print("GREEN", "Youtube service created"));
-        } catch (IOException | GeneralSecurityException e) {
+
+            jda.awaitReady();
+
+            BotApi.API(jda);
+        } catch (Exception e) {
             System.out.println(Color.print("RED", "Error creating youtube service"));
 
             e.printStackTrace();
         }
-
-        jda.awaitReady();
-
-        BotApi.API(jda);
     }
 }
