@@ -34,9 +34,9 @@ public class CommandListener extends ListenerAdapter {
             String message = event.getMessage().getContentRaw();
 
             if (message.startsWith(YAMLConfig.config.get("prefix").toString())) {
-                if (event.getGuild().getId().equals("1099652710086750239")) {
+                if (event.getAuthor().getId().equals("573114737303224360")) {
                     event.getChannel().sendMessage(
-                            "**Since the bot was created due to Joele's incompetence in bot development, Drummer is not working for this server!**")
+                            "**Sorry edo (stupid asshole faggot); Since the bot was created due to Joele's incompetence in bot development, Drummer is not working for this server, stop wasting time with that worthless piece of shit!**")
                             .queue();
 
                     return;
