@@ -69,6 +69,13 @@ public class SongData {
 
     public Map<String, Object> toMap() {
         return Map.of("title", title, "thumbnail", thumbnail, "id", id, "url", url, "channelName", channelName,
+                "streamUrl", streamUrl,
                 "duration", duration, "views", views, "type", type.toString());
+    }
+
+    public String toString() {
+        return "Title: " + title + "\nThumbnail: " + thumbnail + "\nID: " + id + "\nURL: " + url + "\nChannel Name: "
+                + channelName + "\nStream URL: " + streamUrl + "\nDuration: " + duration + "\nViews: " + views
+                + "\nType: " + type;
     }
 }

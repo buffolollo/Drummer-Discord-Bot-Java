@@ -60,6 +60,8 @@ public class YoutubeUtils {
         Response<VideoInfo> response = downloader.getVideoInfo(request);
 
         if (response == null || response.data() == null) {
+            System.out.println("Failed to get video info for " + videoId);
+
             return null;
         }
 
@@ -176,6 +178,10 @@ public class YoutubeUtils {
 
             SongData videoInfo = getSongDataByVideoId(id);
 
+            if (videoInfo == null) {
+                return null;
+            }
+
             long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
 
             try {
@@ -211,25 +217,25 @@ public class YoutubeUtils {
                     }
                 }
 
-                YouTubeSearcher searcher = new YouTubeSearcher(1);
-
-                ArrayList<it.buffolollo.VideoDetails> searchResults = searcher.searchByVideoName(query);
-
-                if (searchResults.isEmpty()) {
-                    return null;
-                }
-
-                it.buffolollo.VideoDetails result = searchResults.get(0);
-
-                if (result == null) {
-                    return null;
-                }
-
-                SongData videoInfo = getSongDataByVideoDetails(result);
-
-                long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
-
                 try {
+                    YouTubeSearcher searcher = new YouTubeSearcher(1);
+
+                    ArrayList<it.buffolollo.VideoDetails> searchResults = searcher.searchByVideoName(query);
+
+                    if (searchResults.isEmpty()) {
+                        return null;
+                    }
+
+                    it.buffolollo.VideoDetails result = searchResults.get(0);
+
+                    if (result == null) {
+                        return null;
+                    }
+
+                    SongData videoInfo = getSongDataByVideoDetails(result);
+
+                    long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
+
                     if (Redis.connected) {
                         // save query
                         Redis.jedis.setex("youtube:" + query,
@@ -241,16 +247,18 @@ public class YoutubeUtils {
                                 expireSeconds,
                                 Utils.gson.toJson(videoInfo));
                     }
+
+                    return videoInfo;
                 } catch (Exception ee) {
                     ee.printStackTrace();
                 }
 
-                return videoInfo;
             } else {
                 System.err.println("Error searching song: " + e.getMessage());
 
                 e.printStackTrace();
             }
+
             return null;
         }
 
