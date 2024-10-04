@@ -1,6 +1,8 @@
 package com.utils;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -59,8 +61,14 @@ public class YoutubeUtils {
 
         Response<VideoInfo> response = downloader.getVideoInfo(request);
 
-        if (response == null || response.data() == null) {
-            System.out.println("Failed to get video info for " + videoId);
+        if (response == null) {
+            System.out.println("a) Failed to get video info for " + videoId);
+
+            return null;
+        }
+
+        if (response.data() == null) {
+            System.out.println("b) Failed to get video info for " + videoId);
 
             return null;
         }
@@ -82,6 +90,36 @@ public class YoutubeUtils {
         return songData;
     }
 
+    public static String getStreamUrlByUrl(String url) {
+        try {
+            String[] command = new String[] {
+                    "./yt-dlp_linux",
+                    "-f", "bestaudio", "--get-url",
+                    url
+            };
+
+            ProcessBuilder processBuilder = new ProcessBuilder(command);
+
+            Process process = processBuilder.start();
+
+            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+            StringBuilder result = new StringBuilder();
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                result.append(line).append("\n");
+            }
+
+            String streamUrl = result.toString().trim();
+
+            return streamUrl;
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return null;
+    }
+
     public static SongData getSongDataByVideoDetails(it.buffolollo.VideoDetails details) {
         String title = details.getTitle();
         String thumbnail = details.getThumbnails()[(details.getThumbnails().length - 1)].getUrl();
@@ -92,7 +130,7 @@ public class YoutubeUtils {
         long views = details.getViews();
         SongType.Types type = SongType.Types.YOUTUBE;
 
-        String streamUrl = details.getStreamURL();
+        String streamUrl = getStreamUrlByUrl(url);
 
         SongData sd = new SongData(
                 title,
@@ -136,139 +174,42 @@ public class YoutubeUtils {
         }
 
         try {
+            YouTubeSearcher searcher = new YouTubeSearcher(1);
 
-            YouTube.Search.List request = youtubeService.search()
-                    .list("snippet")
-                    .setQ(query)
-                    .setMaxResults(1L)
-                    .setType("video")
-                    .setKey(API_KEY);
+            ArrayList<it.buffolollo.VideoDetails> searchResults = searcher.searchByVideoName(query);
 
-            SearchListResponse response = request.execute();
-            List<SearchResult> results = response.getItems();
-
-            if (youtubeRequestFinished) {
-                youtubeRequestFinished = false;
-
-                EmbedBuilder eb = new EmbedBuilder();
-                eb.setTitle("Youtube API request enabled");
-                eb.setDescription("The bot has enabled the Youtube API request again");
-                eb.setTimestamp(Instant.now());
-                eb.setColor(0x006400);
-                eb.setFooter("Youtube API request enabled", jda.getSelfUser().getAvatarUrl());
-
-                TextChannel channel = jda.getTextChannelById("989248408856444988");
-
-                if (channel != null) {
-                    channel.sendMessageEmbeds(eb.build()).queue();
-                }
-            }
-
-            if (results.isEmpty()) {
+            if (searchResults.isEmpty()) {
                 return null;
             }
 
-            SearchResult result = results.get(0);
+            it.buffolollo.VideoDetails result = searchResults.get(0);
 
             if (result == null) {
                 return null;
             }
 
-            String id = result.getId().getVideoId();
-
-            SongData videoInfo = getSongDataByVideoId(id);
-
-            if (videoInfo == null) {
-                return null;
-            }
+            SongData videoInfo = getSongDataByVideoDetails(result);
 
             long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
 
-            try {
-                if (Redis.connected) {
-                    // save query
-                    Redis.jedis.setex("youtube:" + query,
-                            expireSeconds,
-                            Utils.gson.toJson(videoInfo));
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
+            if (Redis.connected) {
+                // save query
+                Redis.jedis.setex("youtube:" + query,
+                        expireSeconds,
+                        Utils.gson.toJson(videoInfo));
+
+                // save video id
+                Redis.jedis.setex("youtube:" + result.getVideoID(),
+                        expireSeconds,
+                        Utils.gson.toJson(videoInfo));
             }
 
             return videoInfo;
-        } catch (GoogleJsonResponseException e) {
-            if (e.getStatusCode() == 403 && e.getDetails().getErrors().stream()
-                    .anyMatch(error -> "quotaExceeded".equals(error.getReason()))) {
-
-                if (!youtubeRequestFinished) {
-                    youtubeRequestFinished = true;
-
-                    EmbedBuilder eb = new EmbedBuilder();
-                    eb.setTitle("Youtube API request finished");
-                    eb.setDescription("The bot has finished the Youtube API request");
-                    eb.setTimestamp(Instant.now());
-                    eb.setColor(0xFF0000);
-                    eb.setFooter("Youtube API request finished", jda.getSelfUser().getAvatarUrl());
-
-                    TextChannel channel = jda.getTextChannelById("989248408856444988");
-
-                    if (channel != null) {
-                        channel.sendMessageEmbeds(eb.build()).queue();
-                    }
-                }
-
-                try {
-                    YouTubeSearcher searcher = new YouTubeSearcher(1);
-
-                    ArrayList<it.buffolollo.VideoDetails> searchResults = searcher.searchByVideoName(query);
-
-                    if (searchResults.isEmpty()) {
-                        return null;
-                    }
-
-                    it.buffolollo.VideoDetails result = searchResults.get(0);
-
-                    if (result == null) {
-                        return null;
-                    }
-
-                    SongData videoInfo = getSongDataByVideoDetails(result);
-
-                    long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
-
-                    if (Redis.connected) {
-                        // save query
-                        Redis.jedis.setex("youtube:" + query,
-                                expireSeconds,
-                                Utils.gson.toJson(videoInfo));
-
-                        // save video id
-                        Redis.jedis.setex("youtube:" + result.getVideoID(),
-                                expireSeconds,
-                                Utils.gson.toJson(videoInfo));
-                    }
-
-                    return videoInfo;
-                } catch (Exception ee) {
-                    ee.printStackTrace();
-                }
-
-            } else {
-                System.err.println("Error searching song: " + e.getMessage());
-
-                e.printStackTrace();
-            }
-
-            return null;
+        } catch (Exception ee) {
+            ee.printStackTrace();
         }
 
-        catch (IOException e) {
-            System.err.println("Error searching song: " + e.getMessage());
-
-            e.printStackTrace();
-
-            return null;
-        }
+        return null;
     }
 
     public static List<BaseSongData> searchSongs(String query) {
