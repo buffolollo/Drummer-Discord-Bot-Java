@@ -92,7 +92,7 @@ public class YoutubeUtils {
         try {
             String[] command = new String[] {
                     "./yt-dlp_linux",
-                    "-f", "bestaudio", "--get-url",
+                    "-f", "bestaudio", "--get-url", "-q", "--no-warnings",
                     url
             };
 
