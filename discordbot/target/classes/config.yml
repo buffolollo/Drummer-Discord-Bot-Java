@@ -1,6 +1,0 @@
-token: ""
-prefix: "&"
-cacheDuration: 18000
-id: ""
-ffmpegPath: "ffmpeg"
-ffprobePath: "ffprobe"
