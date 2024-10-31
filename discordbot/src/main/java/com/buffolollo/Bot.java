@@ -2,6 +2,7 @@
 package com.buffolollo;
 
 import com.Api.BotApi;
+import com.Api.Webserver;
 import com.utils.Color;
 import com.utils.CommandHandler;
 import com.utils.EventHandler;
@@ -16,6 +17,8 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 public class Bot {
     public static void main(String[] agrs) throws InterruptedException {
         try {
+            Webserver.start();
+
             YAMLConfig.load();
         } catch (Exception e) {
             e.printStackTrace();
