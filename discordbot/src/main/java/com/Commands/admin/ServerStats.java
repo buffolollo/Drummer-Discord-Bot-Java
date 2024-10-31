@@ -16,29 +16,23 @@ public class ServerStats implements Command {
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         List<Guild> guilds = client.getGuilds();
 
-        // Create a modifiable list from the unmodifiable list
         guilds = new ArrayList<>(guilds);
 
-        // Sort guilds by member count in descending order
         guilds.sort((g1, g2) -> Integer.compare(g2.getMemberCount(), g1.getMemberCount()));
 
-        // Create a StringBuilder to build the message
         StringBuilder messageBuilder = new StringBuilder();
         messageBuilder.append("**Server Stats:**\n");
 
-        // Append each guild's name and member count to the message
         guilds.forEach(guild -> {
             messageBuilder.append(String.format("**%s**: %d members\n", guild.getName(), guild.getMemberCount()));
         });
 
-        // Create an embed message
         MessageEmbed embed = new EmbedBuilder()
                 .setTitle("Server Stats")
                 .setDescription(messageBuilder.toString())
                 .setColor(0x006400)
                 .build();
 
-        // Send the embed message
         event.getChannel().sendMessageEmbeds(embed).queue();
     }
 
