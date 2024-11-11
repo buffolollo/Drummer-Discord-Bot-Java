@@ -121,7 +121,35 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
       Resmessage.send(queue.getMessage(), "**No queue, there are no more songs to play!**");
 
-      Queues.removeQueue(queue.getGuildId());
+      new Thread(() -> {
+        try {
+          int seconds = Integer.parseInt(YAMLConfig.config.get("leaveOnEndQueue").toString()) * 1000;
+          LOGGER.info("Leaving the voice channel in " + seconds + "s.");
+          Thread.sleep(seconds);
+
+          try {
+            Queue cqueue = Queues.getQueue(queue.getGuildId());
+
+            if (cqueue == null) {
+              return;
+            }
+
+            if (!cqueue.getAudioChannel().getGuild().getAudioManager().isConnected()) {
+              return;
+            }
+
+            cqueue.getAudioChannel().getGuild().getAudioManager().closeAudioConnection();
+          } catch (Exception e) {
+            LOGGER.severe("Error while trying to leave the voice channel, " + e.getMessage());
+          }
+
+        } catch (InterruptedException e) {
+          LOGGER.severe("Error while trying to sleep the thread, " + e.getMessage());
+        }
+
+        Queues.removeQueue(queue.getGuildId());
+      }).start();
+      ;
     }
   }
 
