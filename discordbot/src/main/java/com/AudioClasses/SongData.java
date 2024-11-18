@@ -7,7 +7,7 @@ import java.util.Map;
 public class SongData {
     private String title, thumbnail, id, url, channelName, streamUrl;
     private int duration;
-    private long views;
+    private long views, durationMS;
     private SongType.Types type;
 
     public SongData(String title, String thumbnail, String id, String url, String channelName, String streamUrl,
@@ -21,6 +21,7 @@ public class SongData {
         this.streamUrl = streamUrl;
         this.duration = duration;
         this.views = views;
+        this.durationMS = duration * 1000;
         this.type = type;
     }
 
@@ -50,9 +51,20 @@ public class SongData {
 
     /**
      * Duration in seconds
+     * 
+     * @return duration in seconds
      */
     public int getDuration() {
         return duration;
+    }
+
+    /**
+     * Duration in milliseconds
+     * 
+     * @return duration in milliseconds
+     */
+    public long getDurationMS() {
+        return durationMS;
     }
 
     public long getViews() {
