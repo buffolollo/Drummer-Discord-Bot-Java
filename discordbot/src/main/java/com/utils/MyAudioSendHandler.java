@@ -1,12 +1,13 @@
 package com.utils;
 
 import net.dv8tion.jda.api.audio.AudioSendHandler;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Logger;
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
@@ -14,7 +15,7 @@ import com.functions.Resmessage;
 
 public class MyAudioSendHandler implements AudioSendHandler {
   private static final int AUDIO_FRAME_SIZE = 3840;
-  private static final Logger LOGGER = Logger.getLogger(MyAudioSendHandler.class.getName());
+  private static final Logger LOGGER = LogManager.getLogger(MyAudioSendHandler.class);
 
   private Queue queue;
   private boolean isFirstReadAfterStart = true;
@@ -26,7 +27,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
   private long playbackMilliseconds = 0;
 
   public MyAudioSendHandler(Queue queue) throws IOException {
-    System.out.println("MyAudioSendHandler created for queue: " + queue.getGuildId());
+    LOGGER.info("MyAudioSendHandler created for queue: " + queue.getGuildId());
 
     this.queue = queue;
 
@@ -97,7 +98,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
       LOGGER.info("FFmpeg process started successfully.");
     } catch (IOException e) {
-      LOGGER.severe("Error while starting the FFmpeg process: " + e.getMessage());
+      LOGGER.error("Error while starting the FFmpeg process: " + e.getMessage());
     }
   }
 
@@ -114,7 +115,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
         play();
       } catch (IOException e) {
-        LOGGER.severe("Error while trying to play the audio, " + e.getMessage());
+        LOGGER.error("Error while trying to play the audio, " + e.getMessage());
       }
     } else {
       stop();
@@ -139,12 +140,14 @@ public class MyAudioSendHandler implements AudioSendHandler {
             }
 
             cqueue.getAudioChannel().getGuild().getAudioManager().closeAudioConnection();
+
+            LOGGER.info("Left the voice channel.");
           } catch (Exception e) {
-            LOGGER.severe("Error while trying to leave the voice channel, " + e.getMessage());
+            LOGGER.error("Error while trying to leave the voice channel, " + e.getMessage());
           }
 
         } catch (InterruptedException e) {
-          LOGGER.severe("Error while trying to sleep the thread, " + e.getMessage());
+          LOGGER.error("Error while trying to sleep the thread, " + e.getMessage());
         }
 
         Queues.removeQueue(queue.getGuildId());
@@ -170,7 +173,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
         play();
       } catch (IOException e) {
-        LOGGER.severe("Error while trying to play the audio, " + e.getMessage());
+        LOGGER.error("Error while trying to play the audio, " + e.getMessage());
       }
     }
   }
@@ -190,7 +193,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
         play();
       } catch (IOException e) {
-        LOGGER.severe("Error while trying to play the audio, " + e.getMessage());
+        LOGGER.error("Error while trying to play the audio, " + e.getMessage());
       }
     }
   }
