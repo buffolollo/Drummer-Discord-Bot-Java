@@ -11,6 +11,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dv8tion.jda.api.JDA;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import redis.clients.jedis.exceptions.JedisException;
 import com.AudioClasses.BaseSongData;
 import com.AudioClasses.SongData;
 import com.github.kiulian.downloader.YoutubeDownloader;
@@ -32,6 +35,8 @@ import com.google.api.services.youtube.model.SearchResult;
 import it.buffolollo.YouTubeSearcher;
 
 public class YoutubeUtils {
+    private static final Logger logger = LogManager.getLogger(YoutubeUtils.class);
+
     public static boolean youtubeRequestFinished = false;
     public static JDA jda;
     private static YouTube youtubeService;
@@ -168,6 +173,14 @@ public class YoutubeUtils {
                 return Utils.gson.fromJson(cachedSong, SongData.class);
             }
         } catch (Exception e) {
+            if (e instanceof JedisException) {
+                logger.error("Failed to get cached song info for " + query, e);
+
+                Redis.connect();
+
+                return null;
+            }
+
             e.printStackTrace();
         }
 
@@ -204,6 +217,14 @@ public class YoutubeUtils {
 
             return videoInfo;
         } catch (Exception ee) {
+            if (ee instanceof JedisException) {
+                logger.error("Failed to search song for " + query, ee);
+
+                Redis.connect();
+
+                return null;
+            }
+
             ee.printStackTrace();
         }
 
