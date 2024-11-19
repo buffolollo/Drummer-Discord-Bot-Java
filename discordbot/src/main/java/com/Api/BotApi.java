@@ -6,8 +6,12 @@ import it.buffolollo.Api;
 import java.io.IOException;
 
 import net.dv8tion.jda.api.JDA;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public class BotApi {
+    private static Logger logger = LogManager.getLogger(BotApi.class);
+
     public static void API(JDA client) {
         int port = 8086;
 
@@ -44,7 +48,7 @@ public class BotApi {
             });
 
             api.listen(() -> {
-                System.out.println("⚡️Server is running at http://192.168.1.232:" + port);
+                logger.info("⚡️Server is running at http://192.168.1.232:" + port);
             });
         } catch (IOException e) {
             e.printStackTrace();

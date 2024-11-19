@@ -49,13 +49,13 @@ public class Bot {
             YoutubeUtils.jda = jda;
             YoutubeUtils.createService();
 
-            System.out.println(Color.print("GREEN", "Youtube service created"));
+            logger.info(Color.print("GREEN", "Youtube service created"));
 
             jda.awaitReady();
 
             BotApi.API(jda);
         } catch (Exception e) {
-            System.out.println(Color.print("RED", "Error creating youtube service"));
+            logger.error(Color.print("RED", "Error creating youtube service"));
 
             e.printStackTrace();
         }

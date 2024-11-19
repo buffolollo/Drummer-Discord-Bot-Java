@@ -22,7 +22,7 @@ public class Redis {
                 throw new Exception("Failed to connect to Redis.");
             }
 
-            logger.info("Successfully connected to Redis cache.");
+            logger.info(Color.print("GREEN", "Successfully connected to Redis cache.", true));
 
             connected = true;
         } catch (Exception e) {

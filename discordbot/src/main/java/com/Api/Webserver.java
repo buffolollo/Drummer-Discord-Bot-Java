@@ -53,7 +53,7 @@ public class Webserver {
 
                 // Simulate some system out prints
                 for (int i = 1; i <= 10; i++) {
-                    System.out.println("This is output line " + i);
+                    // System.out.println("This is output line " + i);
                     try {
                         Thread.sleep(1000); // Simulate some delay
                     } catch (InterruptedException e) {
