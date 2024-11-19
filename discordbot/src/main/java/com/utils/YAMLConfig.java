@@ -6,9 +6,13 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.Map;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.yaml.snakeyaml.Yaml;
 
 public class YAMLConfig {
+    private static Logger logger = LogManager.getLogger(YAMLConfig.class);
+
     public static Map<String, Object> config;
 
     public static void load() throws Exception {
@@ -35,7 +39,7 @@ public class YAMLConfig {
 
             in.close();
             out.close();
-            System.out.println(Color.print("GREEN", "Config created!"));
+            logger.info(Color.print("GREEN", "Config created!"));
         }
 
         configFile = new File("config.yml");
@@ -46,6 +50,6 @@ public class YAMLConfig {
 
         config = obj;
 
-        System.out.println(Color.print("GREEN", "Config loaded!"));
+        logger.info(Color.print("GREEN", "Config loaded!"));
     }
 }
