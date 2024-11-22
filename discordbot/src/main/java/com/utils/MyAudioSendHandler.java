@@ -131,6 +131,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
           try {
             Queue cqueue = Queues.getQueue(queue.getGuildId());
 
+            // If the queue is null, then the bot is not connected to any voice channel.
             if (cqueue == null) {
               return;
             }

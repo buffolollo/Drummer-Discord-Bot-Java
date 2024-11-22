@@ -204,7 +204,7 @@ public class YoutubeUtils {
             long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
 
             if (Redis.connected) {
-                // save query
+                // save query (search terms)
                 Redis.jedis.setex("youtube:" + query,
                         expireSeconds,
                         Utils.gson.toJson(videoInfo));
@@ -370,18 +370,19 @@ public class YoutubeUtils {
                 long remainingTime = expireTimestamp - currentTimestamp;
 
                 if (remainingTime > 0) {
-                    return remainingTime - 10;
-                } else {
-                    System.out.println("Stream URL has expired!");
-
-                    return 0;
+                    // -1 second to be safe (just in case)
+                    return remainingTime - 1;
                 }
+
+                logger.error("Stream URL has expired!");
+
+                return 0;
             } catch (NumberFormatException e) {
-                System.out.println("Invalid expire value in URL: " + expire);
+                logger.error("Invalid expire value in URL: " + expire);
             }
         }
 
-        System.out.println("Stream URL has no expire parameter!");
+        logger.error("No expire value found in URL");
 
         return 0;
     }
