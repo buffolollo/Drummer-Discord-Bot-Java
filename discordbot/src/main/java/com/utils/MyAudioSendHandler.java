@@ -132,17 +132,17 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
       Queues.removeQueue(queue.getGuildId());
 
-      ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+      ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
       int seconds = Integer.parseInt(YAMLConfig.config.get("leaveOnEndQueue").toString());
 
-      LOGGER.info("Leaving the voice channel in " + seconds + "s.");
+      LOGGER.info("Leaving the voice channel in {} seconds for guild {}", seconds, guildId);
 
       scheduler.schedule(() -> {
         try {
-          Queue cqueue = Queues.getQueue(queue.getGuildId());
+          Queue currentQueue = Queues.getQueue(queue.getGuildId());
 
-          if (cqueue != null) {
+          if (currentQueue != null) {
             LOGGER.info("Queue is not null, not leaving the voice channel.");
             return;
           }
@@ -160,11 +160,12 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
           guild.getAudioManager().closeAudioConnection();
 
-          LOGGER.info("Left the voice channel.");
+          LOGGER.info("Left the voice channel for guild {}", guildId);
         } catch (Exception e) {
-          LOGGER.error("Error while trying to leave the voice channel, " + e.getMessage());
+          LOGGER.error("Error while trying to leave the voice channel.", e);
+        } finally {
+          scheduler.shutdown();
         }
-
       }, seconds, TimeUnit.SECONDS);
 
     }
