@@ -1,12 +1,17 @@
 package com.utils;
 
+import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.audio.AudioSendHandler;
+import net.dv8tion.jda.api.entities.Guild;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
@@ -122,38 +127,46 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
       Resmessage.send(queue.getMessage(), "**No queue, there are no more songs to play!**");
 
-      new Thread(() -> {
+      String guildId = queue.getGuildId();
+      JDA jda = queue.getMessage().getJDA();
+
+      Queues.removeQueue(queue.getGuildId());
+
+      ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+
+      int seconds = Integer.parseInt(YAMLConfig.config.get("leaveOnEndQueue").toString());
+
+      LOGGER.info("Leaving the voice channel in " + seconds + "s.");
+
+      scheduler.schedule(() -> {
         try {
-          int seconds = Integer.parseInt(YAMLConfig.config.get("leaveOnEndQueue").toString()) * 1000;
-          LOGGER.info("Leaving the voice channel in " + seconds + "s.");
-          Thread.sleep(seconds);
+          Queue cqueue = Queues.getQueue(queue.getGuildId());
 
-          try {
-            Queue cqueue = Queues.getQueue(queue.getGuildId());
-
-            // If the queue is null, then the bot is not connected to any voice channel.
-            if (cqueue == null) {
-              return;
-            }
-
-            if (!cqueue.getAudioChannel().getGuild().getAudioManager().isConnected()) {
-              return;
-            }
-
-            cqueue.getAudioChannel().getGuild().getAudioManager().closeAudioConnection();
-
-            LOGGER.info("Left the voice channel.");
-          } catch (Exception e) {
-            LOGGER.error("Error while trying to leave the voice channel, " + e.getMessage());
+          if (cqueue != null) {
+            LOGGER.info("Queue is not null, not leaving the voice channel.");
+            return;
           }
 
-        } catch (InterruptedException e) {
-          LOGGER.error("Error while trying to sleep the thread, " + e.getMessage());
+          Guild guild = jda.getGuildById(guildId);
+
+          if (guild == null) {
+            return;
+          }
+
+          if (guild.getAudioManager().getConnectedChannel() == null) {
+            LOGGER.info("Not connected to a voice channel, not leaving the voice channel.");
+            return;
+          }
+
+          guild.getAudioManager().closeAudioConnection();
+
+          LOGGER.info("Left the voice channel.");
+        } catch (Exception e) {
+          LOGGER.error("Error while trying to leave the voice channel, " + e.getMessage());
         }
 
-        Queues.removeQueue(queue.getGuildId());
-      }).start();
-      ;
+      }, seconds, TimeUnit.SECONDS);
+
     }
   }
 
