@@ -21,15 +21,15 @@ public class YAMLConfig {
         File configFile = new File("config.yml");
 
         if (!configFile.exists()) {
-            System.out.println(Color.print("RED", "Config not found!"));
-            // Copy config.yml from the JAR resources to the desired location
+            logger.warn(Color.print("RED", "Config not found!"));
+            // copio il file di esempio
             InputStream in = YAMLConfig.class.getClassLoader().getResourceAsStream("config.yml");
 
             if (in == null) {
                 throw new IllegalStateException("config.yml not found in JAR resources");
             }
 
-            // Copy input stream to the target file
+            // devo creare il novo file e copio il contenuto del config di esempio
             OutputStream out = Files.newOutputStream(configFile.toPath());
             byte[] buffer = new byte[1024];
             int bytesRead;
