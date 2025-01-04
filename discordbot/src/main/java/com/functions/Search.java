@@ -37,7 +37,8 @@ public class Search {
             //
 
             // SONG ATTACHMENT
-        } else if (AttachmentUtils.isSongAttachment(query) || AttachmentUtils.isDiscordUrl(query)) {
+        } else if (AttachmentUtils.isSongAttachment(query) || AttachmentUtils.isDiscordUrl(query)
+                || AttachmentUtils.isJellyfinUrl(query)) {
             CompletableFuture<SongData> future = AttachmentUtils.createSongData(query);
 
             SongData songData;
