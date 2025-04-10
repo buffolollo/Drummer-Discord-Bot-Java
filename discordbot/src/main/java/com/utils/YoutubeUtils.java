@@ -18,8 +18,6 @@ import com.AudioClasses.BaseSongData;
 import com.AudioClasses.SongData;
 import com.github.kiulian.downloader.YoutubeDownloader;
 import com.github.kiulian.downloader.downloader.request.RequestSearchResult;
-import com.github.kiulian.downloader.downloader.request.RequestVideoInfo;
-import com.github.kiulian.downloader.downloader.response.Response;
 import com.github.kiulian.downloader.model.search.SearchResultVideoDetails;
 import com.github.kiulian.downloader.model.search.field.TypeField;
 import com.github.kiulian.downloader.model.videos.VideoDetails;
@@ -60,23 +58,15 @@ public class YoutubeUtils {
             e.printStackTrace();
         }
 
-        RequestVideoInfo request = new RequestVideoInfo(videoId);
+        YouTubeSearcher searcher = new YouTubeSearcher(1);
 
-        Response<VideoInfo> response = downloader.getVideoInfo(request);
+        it.buffolollo.VideoDetails result = searcher.searchByVideoID(videoId);
 
-        if (response == null) {
-            System.out.println("a) Failed to get video info for " + videoId);
-
+        if (result == null) {
             return null;
         }
 
-        if (response.data() == null) {
-            System.out.println("b) Failed to get video info for " + videoId);
-
-            return null;
-        }
-
-        SongData songData = createSongData(response.data());
+        SongData songData = getSongDataByVideoDetails(result);
 
         long expireSeconds = getExpireSeconds(songData.getStreamUrl());
 

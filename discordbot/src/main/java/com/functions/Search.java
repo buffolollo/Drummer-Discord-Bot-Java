@@ -6,6 +6,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import com.AudioClasses.SongData;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import se.michaelthelin.spotify.model_objects.specification.ArtistSimplified;
 import se.michaelthelin.spotify.model_objects.specification.PlaylistTrack;
 import se.michaelthelin.spotify.model_objects.specification.Track;
@@ -20,6 +22,7 @@ import com.utils.AttachmentUtils;
 import net.dv8tion.jda.api.JDA;
 
 public class Search {
+    private static final Logger logger = LogManager.getLogger(YoutubeUtils.class);
 
     public static void search(String query, JDA client, MessageReceivedEvent message) {
         Resmessage.send(message, "🔎 **Searching** `" + query + "`");
@@ -27,6 +30,8 @@ public class Search {
         // YOUTUBE URL
         if (Urls.isYouTubeURL(query)) {
             String videoId = Urls.extractVideoId(query);
+
+            logger.info("Video ID: " + videoId);
 
             SongData songData = YoutubeUtils.getSongDataByVideoId(videoId);
 
