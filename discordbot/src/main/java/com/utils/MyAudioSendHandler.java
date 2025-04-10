@@ -9,6 +9,9 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -19,19 +22,26 @@ import com.AudioClasses.Song;
 import com.functions.Resmessage;
 
 public class MyAudioSendHandler implements AudioSendHandler {
-  private static final int AUDIO_FRAME_SIZE = 3840;
+  private static final int AUDIO_FRAME_SIZE = 3840; // 20ms of 48kHz stereo 16-bit audio
   private static final Logger LOGGER = LogManager.getLogger(MyAudioSendHandler.class);
 
   private Queue queue;
-  private boolean isFirstReadAfterStart = true;
+  private final AtomicBoolean isFirstReadAfterStart = new AtomicBoolean(true);
   private final AtomicBoolean isPlaying = new AtomicBoolean(false);
   private final AtomicBoolean isPaused = new AtomicBoolean(false);
+
+  private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+
   private double volume = 1.0;
   private Process ffmpegProcess;
   private BufferedInputStream ffmpegInputStream;
   private long playbackMilliseconds = 0;
 
   public MyAudioSendHandler(Queue queue) throws IOException {
+    if (queue == null) {
+      throw new IllegalArgumentException("Queue cannot be null");
+    }
+
     LOGGER.info("MyAudioSendHandler created for queue: " + queue.getGuildId());
 
     this.queue = queue;
@@ -50,53 +60,72 @@ public class MyAudioSendHandler implements AudioSendHandler {
         .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
   }
 
-  private String[] addAll(String[] original, String[] additional) {
-    String[] result = new String[original.length + additional.length];
-    System.arraycopy(original, 0, result, 0, original.length);
-    System.arraycopy(additional, 0, result, original.length, additional.length);
-
-    return result;
-  }
-
-  private void startFFmpegProcess(int seek) throws IOException {
-    Song currentSong = queue.getCurrentSong();
-    String url = currentSong.getStreamUrl();
-
-    String[] ffmpegCommand = new String[] {
-        YAMLConfig.config.get("ffmpegPath").toString(),
-    };
+  private String[] buildFFmpegCommand(int seek) {
+    List<String> command = new ArrayList<>();
+    command.add(YAMLConfig.config.get("ffmpegPath").toString());
 
     if (seek > 0) {
-      String[] seekOption = new String[] {
-          "-ss",
-          String.valueOf(seek),
-      };
-
-      ffmpegCommand = addAll(ffmpegCommand, seekOption);
+      command.add("-ss");
+      command.add(String.valueOf(seek));
     }
 
-    String[] commandOptions = new String[] {
-        "-reconnect",
-        "1",
-        "-reconnect_streamed",
-        "1",
-        "-reconnect_delay_max",
-        "5",
-        "-i", url,
-        "-analyzeduration",
-        "0",
+    Collections.addAll(command,
+        "-reconnect", "1",
+        "-reconnect_streamed", "1",
+        "-reconnect_delay_max", "5",
+        "-i", queue.getCurrentSong().getStreamUrl(),
+        "-analyzeduration", "0",
         "-loglevel", "0",
         "-f", "s16be",
         "-ar", "48k",
         "-ac", "2",
-        "-"
-    };
+        "-");
 
-    ffmpegCommand = addAll(ffmpegCommand, commandOptions);
+    return command.toArray(new String[0]);
+  }
 
+  /**
+   * Cleans up resources used by the FFmpeg process and input stream.
+   */
+  private void cleanupResources() {
+    try {
+      if (ffmpegInputStream != null) {
+        ffmpegInputStream.close();
+        ffmpegInputStream = null;
+      }
+    } catch (IOException e) {
+      LOGGER.error("Error closing FFmpeg input stream", e);
+    }
+
+    if (ffmpegProcess != null) {
+      ffmpegProcess.destroy();
+      try {
+        if (ffmpegProcess.isAlive()) {
+          ffmpegProcess.waitFor(100, TimeUnit.MILLISECONDS);
+          if (ffmpegProcess.isAlive()) {
+            ffmpegProcess.destroyForcibly();
+          }
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        LOGGER.warn("Interrupted while waiting for FFmpeg process to terminate");
+      }
+      ffmpegProcess = null;
+    }
+  }
+
+  private void startFFmpegProcess(int seek) throws IOException {
+    Song currentSong = queue.getCurrentSong();
+    if (currentSong == null) {
+      throw new IllegalStateException("Current song is null");
+    }
+
+    String[] ffmpegCommand = buildFFmpegCommand(seek);
     ProcessBuilder processBuilder = new ProcessBuilder(ffmpegCommand);
 
     try {
+      cleanupResources();
+
       ffmpegProcess = processBuilder.start();
 
       ffmpegInputStream = new BufferedInputStream(ffmpegProcess.getInputStream());
@@ -110,7 +139,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
   public void skipSong() {
     destroy();
 
-    isFirstReadAfterStart = true;
+    isFirstReadAfterStart.set(true);
 
     Song nextSong = queue.removeFirstSong();
 
@@ -129,13 +158,9 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
       String guildId = queue.getGuildId();
       JDA jda = queue.getMessage().getJDA();
-
       Queues.removeQueue(queue.getGuildId());
 
-      ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-
       int seconds = Integer.parseInt(YAMLConfig.config.get("leaveOnEndQueue").toString());
-
       LOGGER.info("Leaving the voice channel in {} seconds for guild {}", seconds, guildId);
 
       scheduler.schedule(() -> {
@@ -148,18 +173,12 @@ public class MyAudioSendHandler implements AudioSendHandler {
           }
 
           Guild guild = jda.getGuildById(guildId);
-
-          if (guild == null) {
-            return;
-          }
-
-          if (guild.getAudioManager().getConnectedChannel() == null) {
-            LOGGER.info("Not connected to a voice channel, not leaving the voice channel.");
+          if (guild == null || guild.getAudioManager().getConnectedChannel() == null) {
+            LOGGER.info("Not connected to a voice channel, not leaving.");
             return;
           }
 
           guild.getAudioManager().closeAudioConnection();
-
           LOGGER.info("Left the voice channel for guild {}", guildId);
         } catch (Exception e) {
           LOGGER.error("Error while trying to leave the voice channel.", e);
@@ -174,12 +193,10 @@ public class MyAudioSendHandler implements AudioSendHandler {
   public void playSongByIndex(int index) {
     destroy();
 
-    isFirstReadAfterStart = true;
+    isFirstReadAfterStart.set(true);
 
     Song nextSong = queue.getSongs().get(index);
-
     queue.setCurrentSong(nextSong);
-
     queue.getSongs().remove(index);
 
     if (nextSong != null) {
@@ -196,7 +213,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
   public void seek(int seek) {
     destroy();
 
-    isFirstReadAfterStart = true;
+    isFirstReadAfterStart.set(true);
 
     Song currentSong = queue.getCurrentSong();
 
@@ -226,40 +243,38 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
       if (bytesRead == -1) {
         skipSong();
-
         return ByteBuffer.allocate(0).order(ByteOrder.BIG_ENDIAN);
       }
 
-      if (isFirstReadAfterStart) {
-        isFirstReadAfterStart = false;
-
+      if (isFirstReadAfterStart.compareAndSet(true, false)) {
         onStartSong();
       }
 
+      // Adjust the buffer size if less than AUDIO_FRAME_SIZE
+      // This is to handle the case where the stream ends before we read a full frame
+      // and we need to send the remaining bytes to the audio player
       if (bytesRead < AUDIO_FRAME_SIZE) {
         byte[] adjustedBuffer = new byte[bytesRead];
         System.arraycopy(buffer, 0, adjustedBuffer, 0, bytesRead);
         buffer = adjustedBuffer;
       }
 
+      // Adjust the volume
+      // The volume is a double between 0.0 and 1.0
       for (int i = 0; i < buffer.length; i += 2) {
-        short sample = ByteBuffer.wrap(buffer, i, 2).order(ByteOrder.BIG_ENDIAN).getShort();
+        short sample = (short) ((buffer[i] << 8) | (buffer[i + 1] & 0xFF));
         sample = (short) (sample * volume);
-        ByteBuffer.wrap(buffer, i, 2).order(ByteOrder.BIG_ENDIAN).putShort(sample);
+        buffer[i] = (byte) (sample >> 8);
+        buffer[i + 1] = (byte) sample;
       }
 
+      playbackMilliseconds += 20;
+      return ByteBuffer.wrap(buffer).order(ByteOrder.BIG_ENDIAN);
     } catch (IOException e) {
-      e.printStackTrace();
+      LOGGER.error("Error while providing audio data", e);
       isPlaying.set(false);
       return ByteBuffer.allocate(0).order(ByteOrder.BIG_ENDIAN);
     }
-
-    ByteBuffer audioData = ByteBuffer.wrap(buffer);
-    audioData.order(ByteOrder.BIG_ENDIAN);
-
-    playbackMilliseconds += 20;
-
-    return audioData;
   }
 
   @Override

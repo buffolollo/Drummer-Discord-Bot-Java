@@ -1,4 +1,5 @@
 #!/bin/bash
+# This script builds the Discord bot and packages it into a JAR file.
 
 cd discordbot
 rm ../discordbot.jar
