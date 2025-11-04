@@ -11,7 +11,7 @@ public class Queues {
      * Check if a queue exists for a specific guild.
      * 
      * @param guildId
-     * @return
+     * @return 
      */
     public static boolean hasQueue(String guildId) {
         return queues.containsKey(guildId);
