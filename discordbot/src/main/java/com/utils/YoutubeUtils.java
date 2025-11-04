@@ -34,6 +34,7 @@ import it.buffolollo.YouTubeSearcher;
 
 public class YoutubeUtils {
     private static final Logger logger = LogManager.getLogger(YoutubeUtils.class);
+    private static YouTubeSearcher searcher = new YouTubeSearcher(1);
 
     public static boolean youtubeRequestFinished = false;
     public static JDA jda;
@@ -57,8 +58,6 @@ public class YoutubeUtils {
         } catch (Exception e) {
             e.printStackTrace();
         }
-
-        YouTubeSearcher searcher = new YouTubeSearcher(1);
 
         it.buffolollo.VideoDetails result = searcher.searchByVideoID(videoId);
 
@@ -91,6 +90,8 @@ public class YoutubeUtils {
                     url
             };
 
+            logger.info("Executing command: " + String.join(" ", command));
+
             ProcessBuilder processBuilder = new ProcessBuilder(command);
 
             Process process = processBuilder.start();
@@ -104,6 +105,8 @@ public class YoutubeUtils {
             }
 
             String streamUrl = result.toString().trim();
+
+            logger.info("Stream URL: " + streamUrl);
 
             return streamUrl;
         } catch (Exception e) {
@@ -175,8 +178,6 @@ public class YoutubeUtils {
         }
 
         try {
-            YouTubeSearcher searcher = new YouTubeSearcher(1);
-
             ArrayList<it.buffolollo.VideoDetails> searchResults = searcher.searchByVideoName(query);
 
             if (searchResults.isEmpty()) {
@@ -188,6 +189,8 @@ public class YoutubeUtils {
             if (result == null) {
                 return null;
             }
+
+            logger.info("Found song: " + result.getTitle() + " (" + result.getVideoID() + ")");
 
             SongData videoInfo = getSongDataByVideoDetails(result);
 

@@ -46,7 +46,6 @@ public class Seek implements Command {
         }
 
         queue.getAudioHandler().seek(seek);
-
     }
 
     @Override

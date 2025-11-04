@@ -60,7 +60,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
         .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
   }
 
-  private String[] buildFFmpegCommand(int seek) {
+  private String[] buildFFmpegCommand(int seek, String filter, int power) {
     List<String> command = new ArrayList<>();
     command.add(YAMLConfig.config.get("ffmpegPath").toString());
 
@@ -78,8 +78,15 @@ public class MyAudioSendHandler implements AudioSendHandler {
         "-loglevel", "0",
         "-f", "s16be",
         "-ar", "48k",
-        "-ac", "2",
-        "-");
+        "-ac", "2");
+
+    if (filter != null && !filter.isEmpty()) {
+      command.add("-af");
+      String filterWithPower = String.format("%s%d", filter, power);
+      command.add(filterWithPower);
+    }
+
+    Collections.addAll(command, "-");
 
     return command.toArray(new String[0]);
   }
@@ -115,13 +122,23 @@ public class MyAudioSendHandler implements AudioSendHandler {
   }
 
   private void startFFmpegProcess(int seek) throws IOException {
+    startFFmpegProcessSub(seek, null, 0);
+  }
+
+  private void startFFmpegProcess(int seek, String filter, int power) throws IOException {
+    startFFmpegProcessSub(seek, filter, power);
+  }
+
+  private void startFFmpegProcessSub(int seek, String filter, int power) throws IOException {
     Song currentSong = queue.getCurrentSong();
     if (currentSong == null) {
       throw new IllegalStateException("Current song is null");
     }
 
-    String[] ffmpegCommand = buildFFmpegCommand(seek);
+    String[] ffmpegCommand = buildFFmpegCommand(seek, filter, power);
     ProcessBuilder processBuilder = new ProcessBuilder(ffmpegCommand);
+
+    LOGGER.info("Starting FFmpeg with command: " + String.join(" ", ffmpegCommand));
 
     try {
       cleanupResources();
@@ -222,6 +239,28 @@ public class MyAudioSendHandler implements AudioSendHandler {
         startFFmpegProcess(seek);
 
         queue.addTime(seek);
+
+        play();
+      } catch (IOException e) {
+        LOGGER.error("Error while trying to play the audio, " + e.getMessage());
+      }
+    }
+  }
+
+  public void setFilter(String filter, int power) {
+    int currentTime = getPlayingTime() + queue.getAddTime();
+
+    destroy();
+
+    isFirstReadAfterStart.set(true);
+
+    Song currentSong = queue.getCurrentSong();
+
+    if (currentSong != null) {
+      try {
+        LOGGER.info("Applying filter {} with power {} at time {}", filter, power, currentTime);
+
+        startFFmpegProcess(currentTime, filter, power);
 
         play();
       } catch (IOException e) {
