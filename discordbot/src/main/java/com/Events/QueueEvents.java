@@ -45,8 +45,17 @@ public class QueueEvents extends ListenerAdapter {
     @SuppressWarnings("null")
     public void onGuildVoiceDeafen(GuildVoiceDeafenEvent event) {
         if (event.getMember().getId().equals(event.getJDA().getSelfUser().getId())) {
+
+            if (!event.getMember().getVoiceState().inAudioChannel()) {
+                return;
+            }
+
             if (!event.isDeafened()) {
-                event.getMember().deafen(true).queue();
+                try {
+                    event.getMember().deafen(true).queue();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
             }
         }
     }
