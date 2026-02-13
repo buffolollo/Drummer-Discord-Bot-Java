@@ -1,6 +1,7 @@
 
 package com.buffolollo;
 
+import club.minnced.discord.jdave.interop.JDaveSessionFactory;
 import com.Api.BotApi;
 import com.Api.Webserver;
 import com.utils.Color;
@@ -12,6 +13,7 @@ import com.utils.YoutubeUtils;
 import java.util.EnumSet;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.audio.AudioModuleConfig;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -38,6 +40,7 @@ public class Bot {
 
         JDA jda = JDABuilder.createDefault(YAMLConfig.config.get("token").toString())
                 .enableIntents(EnumSet.allOf(GatewayIntent.class))
+                .setAudioModuleConfig(new AudioModuleConfig().withDaveSessionFactory(new JDaveSessionFactory()))
                 .build();
 
         EventHandler.registerEvents(jda, "com.Events");

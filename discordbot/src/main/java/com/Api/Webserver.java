@@ -47,7 +47,7 @@ public class Webserver {
 
                 server.setExecutor(null); // Default executor
                 server.start();
-                System.out.println("Server is running on http://localhost:8080");
+                System.out.println("Server is running on http://localhost:" + port);
 
                 // Simulate some system out prints
                 for (int i = 1; i <= 10; i++) {

@@ -1,7 +1,18 @@
 {
   "java.configuration.updateBuildConfiguration": "disabled",
-  "java.completion.importOrder": [
-    "#"
-  ],
-  "java.compile.nullAnalysis.mode": "automatic"
+  "java.completion.importOrder": ["#"],
+  "java.compile.nullAnalysis.mode": "automatic",
+  "launch": {
+    "configurations": [
+      {
+        "type": "java",
+        "name": "Bot",
+        "request": "launch",
+        "mainClass": "com.buffolollo.Bot",
+        "projectName": "discordbot",
+        "vmArgs": "-Djava.library.path=/opt/libdave -Ddave.debug=true"
+      }
+    ],
+    "compounds": []
+  }
 }

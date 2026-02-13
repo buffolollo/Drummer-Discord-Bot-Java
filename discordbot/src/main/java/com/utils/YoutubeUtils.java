@@ -59,7 +59,7 @@ public class YoutubeUtils {
             e.printStackTrace();
         }
 
-        it.buffolollo.VideoDetails result = searcher.searchByVideoID(videoId);
+        it.buffolollo.VideoDetails result = searcher.searchByVideoID(videoId); 
 
         if (result == null) {
             return null;
