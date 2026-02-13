@@ -8,8 +8,8 @@
     <version>1.0</version>
 
     <properties>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.source>25</maven.compiler.source>
+        <maven.compiler.target>25</maven.compiler.target>
     </properties>
 
     <repositories>
@@ -25,11 +25,25 @@
     </repositories>
 
     <dependencies>
+        <!-- JDA -->
         <dependency>
             <groupId>net.dv8tion</groupId>
             <artifactId>JDA</artifactId>
             <version>6.3.0</version>
         </dependency>
+        <!-- AUDIO ENCRYPTION -->
+        <dependency>
+            <groupId>club.minnced</groupId>
+            <artifactId>jdave-api</artifactId>
+            <version>0.1.5</version>
+        </dependency>
+
+        <!-- <dependency>
+            <groupId>club.minnced</groupId>
+            <artifactId>libdave-jvm</artifactId>
+            <version>0.1.5</version>
+        </dependency> -->
+        <!--  -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
@@ -99,13 +113,13 @@
             <version>1.0.3</version>
         </dependency>
         <!-- MATTEO BASSO YOUTUBE SEARCHER -->
-        <dependency>
+        <!-- <dependency>
             <groupId>com.matteo.YouTubeSearcher</groupId>
             <artifactId>YouTubeSearcher-1.1.2</artifactId>
             <version>1.1.2</version>
             <scope>system</scope>
             <systemPath>${project.basedir}/src/main/resources/lib/YouTubeSearcher-1.1.2.jar</systemPath>
-        </dependency>
+        </dependency> -->
 
         <!-- BUFFOLOLLO DEPENDDENCY -->
         <dependency>
@@ -186,6 +200,34 @@
                     </execution>
                 </executions>
             </plugin>
+
+            <!-- AUDIO PROCESSING -->
+            <plugin>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>copy-dave-native</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/natives</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/natives/linux-x86-64</directory>
+                                    <includes>
+                                        <include>libdave.so</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--  -->
         </plugins>
     </build>
 
