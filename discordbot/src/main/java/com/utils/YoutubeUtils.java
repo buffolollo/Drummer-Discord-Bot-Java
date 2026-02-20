@@ -59,7 +59,7 @@ public class YoutubeUtils {
             e.printStackTrace();
         }
 
-        it.buffolollo.VideoDetails result = searcher.searchByVideoID(videoId); 
+        it.buffolollo.VideoDetails result = searcher.searchByVideoID(videoId);
 
         if (result == null) {
             return null;
@@ -363,6 +363,8 @@ public class YoutubeUtils {
                 long remainingTime = expireTimestamp - currentTimestamp;
 
                 if (remainingTime > 0) {
+                    logger.info("Stream URL expires in " + remainingTime + " seconds");
+
                     // -1 second to be safe (just in case)
                     return remainingTime - 1;
                 }

@@ -55,10 +55,11 @@ public class MyAudioSendHandler implements AudioSendHandler {
     play();
   }
 
-  private void onStartSong() {
-    queue.getMessage().getChannel()
-        .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
-  }
+  /*
+   * ============================================================
+   * FFmpeg Native Opus
+   * ============================================================
+   */
 
   private String[] buildFFmpegCommand(int seek, String filter, int power) {
     List<String> command = new ArrayList<>();
@@ -152,6 +153,12 @@ public class MyAudioSendHandler implements AudioSendHandler {
       LOGGER.error("Error while starting the FFmpeg process: " + e.getMessage());
     }
   }
+
+  /*
+   * ============================================================
+   * Song Handling
+   * ============================================================
+   */
 
   public void skipSong() {
     destroy();
@@ -352,5 +359,10 @@ public class MyAudioSendHandler implements AudioSendHandler {
     isPlaying.set(false);
     ffmpegProcess.destroyForcibly();
     playbackMilliseconds = 0;
+  }
+
+  private void onStartSong() {
+    queue.getMessage().getChannel()
+        .sendMessage("**Playing** 🎶 `" + queue.getCurrentSong().getTitle() + "` Now!").queue();
   }
 }
