@@ -208,7 +208,6 @@ public class Queue {
      * 
      * @return the queue
      */
-
     public MyAudioSendHandler getAudioHandler() {
         return audioHandler;
     }

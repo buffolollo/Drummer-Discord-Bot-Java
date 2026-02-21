@@ -8,7 +8,12 @@ import org.reflections.util.ClasspathHelper;
 import org.reflections.util.ConfigurationBuilder;
 import java.util.Set;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 public class EventHandler {
+    private static final Logger logger = LogManager.getLogger(EventHandler.class);
+
     public static void registerEvents(JDA jda, String packageName) {
         Reflections reflections = new Reflections(new ConfigurationBuilder()
                 .setUrls(ClasspathHelper.forPackage(packageName))
@@ -28,6 +33,6 @@ public class EventHandler {
             }
         }
 
-        System.out.println("Registered " + i + " events.");
+        logger.info("Registered " + i + " events.");
     }
 }

@@ -51,7 +51,7 @@ public class YoutubeUtils {
             String cachedVideoInfo = Redis.connected ? Redis.jedis.get("youtube:" + videoId) : null;
 
             if (cachedVideoInfo != null) {
-                System.out.println("Using cached video info for " + videoId);
+                logger.info("Using cached video info for " + videoId);
 
                 return Utils.gson.fromJson(cachedVideoInfo, SongData.class);
             }
@@ -161,7 +161,7 @@ public class YoutubeUtils {
             String cachedSong = Redis.connected ? Redis.jedis.get("youtube:" + query) : null;
 
             if (cachedSong != null) {
-                System.out.println("Using cached song info for " + query);
+                logger.info("Using cached song info for " + query);
 
                 return Utils.gson.fromJson(cachedSong, SongData.class);
             }
