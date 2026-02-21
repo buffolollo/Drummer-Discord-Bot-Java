@@ -26,7 +26,8 @@ public class Redis {
 
             connected = true;
         } catch (Exception e) {
-            logger.error("Failed to connect to Redis cache.", e);
+            String errorMessage = Color.print("RED", "Failed to connect to Redis cache: " + e.getMessage());
+            logger.error(errorMessage);
         }
     }
 }

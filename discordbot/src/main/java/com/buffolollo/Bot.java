@@ -33,7 +33,7 @@ public class Bot {
 
             YAMLConfig.load();
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error(Color.print("RED", "Error loading config: " + e.getMessage()));
 
             return;
         }

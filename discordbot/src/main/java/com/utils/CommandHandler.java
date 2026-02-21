@@ -7,7 +7,12 @@ import org.reflections.Reflections;
 import org.reflections.scanners.Scanners;
 import org.reflections.util.ConfigurationBuilder;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 public class CommandHandler {
+    private static final Logger logger = LogManager.getLogger(CommandHandler.class);
+
     private static String packageName;
     private static final Map<String, Command> commands = new HashMap<>();
 
@@ -47,18 +52,18 @@ public class CommandHandler {
             }
         }
 
-        System.out.println("Registered " + i + " commands.");
+        logger.info("Registered " + i + " commands.");
     }
 
     private static void clearCommand() {
         commands.clear();
-        System.out.println("Commands cleared.");
+        logger.info("Commands cleared.");
     }
 
     public static void reloadCommands() {
         clearCommand();
         registerCommands(packageName);
-        System.out.println("Commands reloaded.");
+        logger.info("Commands reloaded.");
     }
 
     public static Command getCommand(String name) {

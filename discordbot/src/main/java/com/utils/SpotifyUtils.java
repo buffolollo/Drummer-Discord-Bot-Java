@@ -10,6 +10,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import org.apache.hc.core5.http.ParseException;
 
 import se.michaelthelin.spotify.SpotifyApi;
@@ -23,6 +26,8 @@ import se.michaelthelin.spotify.requests.authorization.client_credentials.Client
 import se.michaelthelin.spotify.requests.data.playlists.GetPlaylistsItemsRequest;
 
 public class SpotifyUtils {
+    private static final Logger logger = LogManager.getLogger(SpotifyUtils.class);
+
     private static final String CLIENT_ID = "5c306e71069d4ad7b72a2df69d057dd7";
     private static final String CLIENT_SECRET = "8dd68505be6a4cab9bb8bd2de21d9aac";
     private static SpotifyApi spotifyApi;
@@ -132,7 +137,7 @@ public class SpotifyUtils {
             String cachedTrack = Redis.connected ? Redis.jedis.get("spotify:" + trackId) : null;
 
             if (cachedTrack != null) {
-                System.out.println("Using cached track info for " + trackId);
+                logger.info("Using cached track info for " + trackId);
 
                 return Utils.gson.fromJson(cachedTrack, Track.class);
             }
@@ -142,6 +147,8 @@ public class SpotifyUtils {
 
         try {
             Track track = spotifyApi.getTrack(trackId).build().execute();
+
+            logger.info("Found track {} from spotify", track.getName());
 
             addCacheToRedis("spotify:" + trackId, track);
 
@@ -173,7 +180,7 @@ public class SpotifyUtils {
                     playlistId) : null;
 
             if (cachedPlaylist != null) {
-                System.out.println("Using cached playlist info for " + playlistId);
+                logger.info("Using cached playlist info for " + playlistId);
 
                 JsonArray jsonArray = JsonParser.parseString(cachedPlaylist).getAsJsonArray();
 
@@ -197,6 +204,8 @@ public class SpotifyUtils {
             Paging<PlaylistTrack> playlist = request.execute();
 
             List<PlaylistTrack> trackList = Arrays.asList(playlist.getItems());
+
+            logger.info("Found playlist with {} tracks from spotify", trackList.size());
 
             addCacheToRedis("spotify:" + playlistId, trackList);
 
