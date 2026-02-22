@@ -37,7 +37,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
   private Process ffmpegProcess;
   private BufferedInputStream ffmpegInputStream;
 
-  private double volume = 1.0;
+  // private double volume = 1.0;
   private long playbackMilliseconds = 0;
 
   public MyAudioSendHandler(Queue queue) throws IOException {
@@ -81,7 +81,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
         "-loglevel", "0",
         "-vn");
 
-    // Combine all audio filters into a single -af argument
+    double volume = queue.getVolume() / 100.0;
     StringBuilder filterBuilder = new StringBuilder("volume=").append(volume);
     if (filter != null && !filter.isEmpty()) {
       filterBuilder.append(",").append(filter).append(power);
@@ -226,11 +226,10 @@ public class MyAudioSendHandler implements AudioSendHandler {
   }
 
   public int getPlayingTime() {
-    return (int) (playbackMilliseconds / 1000);
+    return (int) (Math.ceil(playbackMilliseconds / 1000));
   }
 
-  public void setVolume(int volumePercent) {
-    this.volume = Math.max(0, volumePercent) / 100.0;
+  public void setVolume() {
     restartWithCurrentTime();
   }
 

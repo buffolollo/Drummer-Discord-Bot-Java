@@ -126,7 +126,6 @@ public class Search {
             message.getChannel().sendMessage("Playlist added!").queue();
 
         } else {
-
             SongData songData = YoutubeUtils.searchSong(query);
 
             if (songData == null) {

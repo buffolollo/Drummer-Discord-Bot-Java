@@ -34,9 +34,5 @@ public class PlayStream {
         audioManager.openAudioConnection(channel);
 
         queue.setAudioHandler(audioHandler);
-
-        // audioHandler.onSongFinished(() -> {
-        // message.getChannel().sendMessage("**Song has finished playing.**").queue();
-        // });
     }
 }

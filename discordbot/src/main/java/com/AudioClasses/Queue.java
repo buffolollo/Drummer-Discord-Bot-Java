@@ -14,7 +14,7 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
  */
 public class Queue {
     private String guildId;
-    private int volume, addTime;
+    private int volume = 100, addTime;
     private boolean paused/* , loopone, loopall */;
     private MyAudioSendHandler audioHandler;
     private AudioChannel audioChannel;
@@ -79,7 +79,7 @@ public class Queue {
     public void setVolume(int volume) {
         this.volume = volume;
 
-        audioHandler.setVolume(volume);
+        audioHandler.setVolume();
     }
 
     public int getVolume() {
