@@ -7,6 +7,7 @@ import com.Api.Webserver;
 import com.utils.Color;
 import com.utils.CommandHandler;
 import com.utils.EventHandler;
+import com.utils.PublicIPFinder;
 import com.utils.Redis;
 import com.utils.YAMLConfig;
 import com.utils.YoutubeUtils;
@@ -45,6 +46,18 @@ public class Bot {
 
         EventHandler.registerEvents(jda, "com.Events");
         CommandHandler.registerCommands("com.Commands");
+
+        try {
+            PublicIPFinder.getPublicIP(agrs);
+
+            String ip = PublicIPFinder.ipAddress;
+
+            logger.info(Color.print("GREEN", "Public IP: " + ip));
+        } catch (Exception e) {
+            logger.error(Color.print("RED", "Error getting public IP: " + e.getMessage()));
+
+            return;
+        }
 
         try {
             Redis.connect();

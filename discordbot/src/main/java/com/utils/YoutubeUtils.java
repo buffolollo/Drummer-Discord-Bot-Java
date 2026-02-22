@@ -161,9 +161,22 @@ public class YoutubeUtils {
             String cachedSong = Redis.connected ? Redis.jedis.get("youtube:" + query) : null;
 
             if (cachedSong != null) {
+                SongData cachedSongData = Utils.gson.fromJson(cachedSong, SongData.class);
+
                 logger.info("Using cached song info for " + query);
 
-                return Utils.gson.fromJson(cachedSong, SongData.class);
+                String cachedSongIpAddress = getIpAddress(cachedSongData.getStreamUrl());
+
+                String currentIpAddress = PublicIPFinder.ipAddress;
+
+                if (!cachedSongIpAddress.equals(currentIpAddress)) {
+                    Redis.jedis.del("youtube:" + query);
+                    Redis.jedis.del("youtube:" + cachedSongData.getId());
+
+                    return null;
+                }
+
+                return cachedSongData;
             }
         } catch (Exception e) {
             if (e instanceof JedisException) {
@@ -333,6 +346,27 @@ public class YoutubeUtils {
                 duration, views, type);
 
         return sd;
+    }
+
+    private static String getIpAddress(String streamUrl) {
+        Map<String, String> map = new HashMap<>();
+
+        int questionMarkIndex = streamUrl.indexOf('?');
+        if (questionMarkIndex == -1) {
+            return null;
+        }
+
+        String queryString = streamUrl.substring(questionMarkIndex + 1);
+        String[] params = queryString.split("&");
+
+        for (String param : params) {
+            String[] keyValue = param.split("=");
+            if (keyValue.length == 2) {
+                map.put(keyValue[0], keyValue[1]);
+            }
+        }
+
+        return map.get("ip");
     }
 
     private static long getExpireSeconds(String streamUrl) {
