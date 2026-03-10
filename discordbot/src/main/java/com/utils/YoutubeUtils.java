@@ -7,9 +7,8 @@ import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+
 import net.dv8tion.jda.api.JDA;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -52,11 +51,10 @@ public class YoutubeUtils {
 
             if (cachedVideoInfo != null) {
                 logger.info("Using cached video info for " + videoId);
-
                 return Utils.gson.fromJson(cachedVideoInfo, SongData.class);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Error reading cache for " + videoId, e);
         }
 
         it.buffolollo.VideoDetails result = searcher.searchByVideoID(videoId);
@@ -66,17 +64,14 @@ public class YoutubeUtils {
         }
 
         SongData songData = getSongDataByVideoDetails(result);
-
         long expireSeconds = getExpireSeconds(songData.getStreamUrl());
 
-        try {
-            if (Redis.connected) {
-                Redis.jedis.setex("youtube:" + videoId,
-                        expireSeconds,
-                        Utils.gson.toJson(songData));
+        if (Redis.connected && expireSeconds > 0) {
+            try {
+                Redis.jedis.setex("youtube:" + videoId, expireSeconds, Utils.gson.toJson(songData));
+            } catch (Exception e) {
+                logger.error("Error saving to cache for " + videoId, e);
             }
-        } catch (Exception e) {
-            e.printStackTrace();
         }
 
         return songData;
@@ -86,31 +81,35 @@ public class YoutubeUtils {
         try {
             String[] command = new String[] {
                     "./yt-dlp_linux",
-                    "-f", "bestaudio", "--get-url", "-q", "--no-warnings",
+                    "--no-playlist",
+                    "-f", "251/140/bestaudio",
+                    "--print", "url",
+                    "-q",
+                    "--no-warnings",
                     url
             };
 
             logger.info("Executing command: " + String.join(" ", command));
 
             ProcessBuilder processBuilder = new ProcessBuilder(command);
-
             Process process = processBuilder.start();
 
-            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-            StringBuilder result = new StringBuilder();
-            String line;
+            String streamUrl = null;
 
-            while ((line = reader.readLine()) != null) {
-                result.append(line).append("\n");
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                streamUrl = reader.readLine();
             }
 
-            String streamUrl = result.toString().trim();
+            process.waitFor();
 
-            logger.info("Stream URL: " + streamUrl);
+            if (streamUrl != null && !streamUrl.isEmpty()) {
+                streamUrl = streamUrl.trim();
+                logger.info("Stream URL fetched successfully.");
+                return streamUrl;
+            }
 
-            return streamUrl;
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Failed to extract stream URL via yt-dlp", e);
         }
 
         return null;
@@ -118,9 +117,15 @@ public class YoutubeUtils {
 
     public static SongData getSongDataByVideoDetails(it.buffolollo.VideoDetails details) {
         String title = details.getTitle();
-        String thumbnail = details.getThumbnails()[(details.getThumbnails().length - 1)].getUrl();
+
+        String thumbnail = "";
+        it.buffolollo.Thumbnail[] thumbs = details.getThumbnails();
+        if (thumbs != null && thumbs.length > 0) {
+            thumbnail = thumbs[thumbs.length - 1].getUrl();
+        }
+
         String id = details.getVideoID();
-        String url = "https://www.youtube.com/watch?v=" + details.getVideoID();
+        String url = "https://www.youtube.com/watch?v=" + id;
         String channelName = details.getChannelName();
         int duration = (int) details.getDuration();
         long views = details.getViews();
@@ -128,110 +133,76 @@ public class YoutubeUtils {
 
         String streamUrl = getStreamUrlByUrl(url);
 
-        SongData sd = new SongData(
-                title,
-                thumbnail,
-                id,
-                url,
-                channelName,
-                streamUrl,
-                duration, views, type);
-
-        return sd;
+        return new SongData(title, thumbnail, id, url, channelName, streamUrl, duration, views, type);
     }
 
     public static String getURLStream(VideoInfo video) {
         List<AudioFormat> audioFormats = video.audioFormats();
+        if (audioFormats.isEmpty())
+            return null;
 
         AudioFormat bestAudioFormat = audioFormats.get(0);
-
         for (AudioFormat format : audioFormats) {
-            if (format.audioQuality().equals(AudioQuality.high)) {
+            if (format.audioQuality() == AudioQuality.high) {
                 bestAudioFormat = format;
-
                 break;
             }
         }
-
         return bestAudioFormat.url();
     }
 
     public static SongData searchSong(String query) {
         try {
-            String cachedSong = Redis.connected ? Redis.jedis.get("youtube:" + query) : null;
+            if (Redis.connected) {
+                String cachedSong = Redis.jedis.get("youtube:" + query);
 
-            if (cachedSong != null) {
-                SongData cachedSongData = Utils.gson.fromJson(cachedSong, SongData.class);
+                if (cachedSong != null) {
+                    SongData cachedSongData = Utils.gson.fromJson(cachedSong, SongData.class);
+                    String cachedSongIpAddress = getIpAddress(cachedSongData.getStreamUrl());
+                    String currentIpAddress = PublicIPFinder.ipAddress;
 
-                logger.info("Using cached song info for " + query);
-
-                String cachedSongIpAddress = getIpAddress(cachedSongData.getStreamUrl());
-
-                String currentIpAddress = PublicIPFinder.ipAddress;
-
-                if (!cachedSongIpAddress.equals(currentIpAddress)) {
-                    Redis.jedis.del("youtube:" + query);
-                    Redis.jedis.del("youtube:" + cachedSongData.getId());
-
-                    return null;
+                    if (cachedSongIpAddress != null && cachedSongIpAddress.equals(currentIpAddress)) {
+                        logger.info("Using cached song info for " + query);
+                        return cachedSongData;
+                    } else {
+                        Redis.jedis.del("youtube:" + query);
+                        Redis.jedis.del("youtube:" + cachedSongData.getId());
+                        logger.info("IP changed. Invalidated cache for " + query);
+                    }
                 }
-
-                return cachedSongData;
             }
+        } catch (JedisException e) {
+            logger.error("Failed to get cached song info for " + query, e);
+            Redis.connect();
         } catch (Exception e) {
-            if (e instanceof JedisException) {
-                logger.error("Failed to get cached song info for " + query, e);
-
-                Redis.connect();
-
-                return null;
-            }
-
-            e.printStackTrace();
+            logger.error("Unexpected error reading cache for " + query, e);
         }
 
         try {
             ArrayList<it.buffolollo.VideoDetails> searchResults = searcher.searchByVideoName(query);
 
-            if (searchResults.isEmpty()) {
+            if (searchResults == null || searchResults.isEmpty() || searchResults.get(0) == null) {
                 return null;
             }
 
             it.buffolollo.VideoDetails result = searchResults.get(0);
-
-            if (result == null) {
-                return null;
-            }
-
             logger.info("Found song: " + result.getTitle() + " (" + result.getVideoID() + ")");
 
             SongData videoInfo = getSongDataByVideoDetails(result);
-
             long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
 
-            if (Redis.connected) {
-                // save query (search terms)
-                Redis.jedis.setex("youtube:" + query,
-                        expireSeconds,
-                        Utils.gson.toJson(videoInfo));
-
-                // save video id
-                Redis.jedis.setex("youtube:" + result.getVideoID(),
-                        expireSeconds,
-                        Utils.gson.toJson(videoInfo));
+            if (Redis.connected && expireSeconds > 0) {
+                String jsonVideoInfo = Utils.gson.toJson(videoInfo);
+                Redis.jedis.setex("youtube:" + query, expireSeconds, jsonVideoInfo);
+                Redis.jedis.setex("youtube:" + result.getVideoID(), expireSeconds, jsonVideoInfo);
             }
 
             return videoInfo;
+        } catch (JedisException ee) {
+            logger.error("Redis error while saving song cache for " + query, ee);
+            Redis.connect();
         } catch (Exception ee) {
-            if (ee instanceof JedisException) {
-                logger.error("Failed to search song for " + query, ee);
-
-                Redis.connect();
-
-                return null;
-            }
-
-            ee.printStackTrace();
+            logger.error("Failed to search song for " + query, ee);
         }
 
         return null;
@@ -239,7 +210,6 @@ public class YoutubeUtils {
 
     public static List<BaseSongData> searchSongs(String query) {
         try {
-
             YouTube.Search.List request = youtubeService.search()
                     .list("snippet")
                     .setQ(query)
@@ -255,16 +225,10 @@ public class YoutubeUtils {
             }
 
             List<BaseSongData> videoInfos = new ArrayList<>();
-
             for (SearchResult result : results) {
                 String id = result.getId().getVideoId();
-
-                String title = result.getSnippet().getTitle();
-                String url = "https://www.youtube.com/watch?v=" + id;
-
-                BaseSongData songData = new BaseSongData(title, url);
-
-                videoInfos.add(songData);
+                videoInfos
+                        .add(new BaseSongData(result.getSnippet().getTitle(), "https://www.youtube.com/watch?v=" + id));
             }
 
             return videoInfos;
@@ -272,11 +236,10 @@ public class YoutubeUtils {
             if (e.getStatusCode() == 403 && e.getDetails().getErrors().stream()
                     .anyMatch(error -> "quotaExceeded".equals(error.getReason()))) {
 
+                logger.warn("YouTube API Quota Exceeded. Falling back to scraper.");
                 RequestSearchResult request = new RequestSearchResult(query).type(TypeField.VIDEO);
-
                 com.github.kiulian.downloader.model.search.SearchResult searchResult = downloader.search(request)
                         .data();
-
                 List<SearchResultVideoDetails> results = searchResult.videos();
 
                 if (results.isEmpty()) {
@@ -284,33 +247,19 @@ public class YoutubeUtils {
                 }
 
                 List<BaseSongData> videoInfos = new ArrayList<>();
-
                 for (SearchResultVideoDetails result : results) {
-                    String id = result.videoId();
-
-                    String title = result.title();
-                    String url = "https://www.youtube.com/watch?v=" + id;
-
-                    BaseSongData songData = new BaseSongData(title, url);
-
-                    videoInfos.add(songData);
+                    videoInfos.add(
+                            new BaseSongData(result.title(), "https://www.youtube.com/watch?v=" + result.videoId()));
                 }
 
                 return videoInfos;
             } else {
-                System.err.println("Error searching songs: " + e.getMessage());
-
-                e.printStackTrace();
+                logger.error("Error searching songs via API", e);
             }
-
-            return Collections.emptyList();
         } catch (IOException e) {
-            System.err.println("Error searching songs: " + e.getMessage());
-
-            e.printStackTrace();
-
-            return Collections.emptyList();
+            logger.error("Network Error searching songs", e);
         }
+        return Collections.emptyList();
     }
 
     public static void createService() throws GeneralSecurityException, IOException {
@@ -324,95 +273,72 @@ public class YoutubeUtils {
 
     public static SongData createSongData(VideoInfo video) {
         VideoDetails info = video.details();
-
         String title = info.title();
-        String thumbnail = info.thumbnails().get(info.thumbnails().size() - 1);
+
+        String thumbnail = "";
+        if (info.thumbnails() != null && !info.thumbnails().isEmpty()) {
+            thumbnail = info.thumbnails().get(info.thumbnails().size() - 1);
+        }
+
         String id = info.videoId();
-        String url = "https://www.youtube.com/watch?v=" + info.videoId();
+        String url = "https://www.youtube.com/watch?v=" + id;
         String channelName = info.author();
         int duration = info.lengthSeconds();
         long views = info.viewCount();
         SongType.Types type = SongType.Types.YOUTUBE;
-
         String streamUrl = getURLStream(video);
 
-        SongData sd = new SongData(
-                title,
-                thumbnail,
-                id,
-                url,
-                channelName,
-                streamUrl,
-                duration, views, type);
-
-        return sd;
+        return new SongData(title, thumbnail, id, url, channelName, streamUrl, duration, views, type);
     }
 
-    private static String getIpAddress(String streamUrl) {
-        Map<String, String> map = new HashMap<>();
-
-        int questionMarkIndex = streamUrl.indexOf('?');
-        if (questionMarkIndex == -1) {
+    private static String getUrlParameter(String url, String paramName) {
+        if (url == null || !url.contains("?")) {
             return null;
         }
 
-        String queryString = streamUrl.substring(questionMarkIndex + 1);
-        String[] params = queryString.split("&");
+        String searchString = paramName + "=";
+        int startIndex = url.indexOf(searchString);
 
-        for (String param : params) {
-            String[] keyValue = param.split("=");
-            if (keyValue.length == 2) {
-                map.put(keyValue[0], keyValue[1]);
-            }
+        if (startIndex == -1) {
+            return null;
         }
 
-        return map.get("ip");
+        startIndex += searchString.length();
+        int endIndex = url.indexOf('&', startIndex);
+
+        if (endIndex == -1) {
+            endIndex = url.length();
+        }
+
+        return url.substring(startIndex, endIndex);
+    }
+
+    private static String getIpAddress(String streamUrl) {
+        return getUrlParameter(streamUrl, "ip");
     }
 
     private static long getExpireSeconds(String streamUrl) {
-        Map<String, String> map = new HashMap<>();
+        String expireStr = getUrlParameter(streamUrl, "expire");
 
-        String queryString = streamUrl.substring(streamUrl.indexOf('?') + 1);
-
-        String[] params = queryString.split("&");
-
-        for (String param : params) {
-            String[] keyValue = param.split("=");
-            if (keyValue.length == 2) {
-                map.put(keyValue[0], keyValue[1]);
-            }
-        }
-
-        if (map.containsKey("expire")) {
-            String expire = map.get("expire");
-
+        if (expireStr != null) {
             try {
-                // Convert expire value to long (Unix timestamp)
-                long expireTimestamp = Long.parseLong(expire);
-
-                // Get the current Unix timestamp
+                long expireTimestamp = Long.parseLong(expireStr);
                 long currentTimestamp = Instant.now().getEpochSecond();
-
-                // Calculate remaining time in seconds
                 long remainingTime = expireTimestamp - currentTimestamp;
 
                 if (remainingTime > 0) {
                     logger.info("Stream URL expires in " + remainingTime + " seconds");
-
-                    // -1 second to be safe (just in case)
                     return remainingTime - 1;
+                } else {
+                    logger.error("Stream URL has already expired!");
+                    return 0;
                 }
-
-                logger.error("Stream URL has expired!");
-
-                return 0;
             } catch (NumberFormatException e) {
-                logger.error("Invalid expire value in URL: " + expire);
+                logger.error("Invalid expire value in URL: " + expireStr);
             }
+        } else {
+            logger.error("No expire value found in URL");
         }
-
-        logger.error("No expire value found in URL");
-
         return 0;
     }
 }
