@@ -33,7 +33,7 @@ import it.buffolollo.YouTubeSearcher;
 
 public class YoutubeUtils {
     private static final Logger logger = LogManager.getLogger(YoutubeUtils.class);
-    private static YouTubeSearcher searcher = new YouTubeSearcher(1);
+    private static YouTubeSearcher searcher = null;
 
     public static boolean youtubeRequestFinished = false;
     public static JDA jda;
@@ -263,6 +263,8 @@ public class YoutubeUtils {
     }
 
     public static void createService() throws GeneralSecurityException, IOException {
+        searcher = new YouTubeSearcher(1);
+
         youtubeService = new YouTube.Builder(
                 GoogleNetHttpTransport.newTrustedTransport(),
                 JSON_FACTORY,
