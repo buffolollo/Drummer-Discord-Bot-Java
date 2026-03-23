@@ -12,6 +12,7 @@ import java.util.List;
 import net.dv8tion.jda.api.JDA;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import redis.clients.jedis.Jedis;
 import redis.clients.jedis.exceptions.JedisException;
 import com.AudioClasses.BaseSongData;
 import com.AudioClasses.SongData;
@@ -47,7 +48,9 @@ public class YoutubeUtils {
 
     public static SongData getSongDataByVideoId(String videoId) {
         try {
-            String cachedVideoInfo = Redis.connected ? Redis.jedis.get("youtube:" + videoId) : null;
+            Jedis currentJedis = Redis.getJedis();
+
+            String cachedVideoInfo = currentJedis != null ? currentJedis.get("youtube:" + videoId) : null;
 
             if (cachedVideoInfo != null) {
                 logger.info("Using cached video info for " + videoId);
@@ -66,9 +69,11 @@ public class YoutubeUtils {
         SongData songData = getSongDataByVideoDetails(result);
         long expireSeconds = getExpireSeconds(songData.getStreamUrl());
 
-        if (Redis.connected && expireSeconds > 0) {
+        Jedis currentJedis = Redis.getJedis();
+
+        if (Redis.connected && currentJedis != null && expireSeconds > 0) {
             try {
-                Redis.jedis.setex("youtube:" + videoId, expireSeconds, Utils.gson.toJson(songData));
+                currentJedis.setex("youtube:" + videoId, expireSeconds, Utils.gson.toJson(songData));
             } catch (Exception e) {
                 logger.error("Error saving to cache for " + videoId, e);
             }
@@ -153,8 +158,10 @@ public class YoutubeUtils {
 
     public static SongData searchSong(String query) {
         try {
-            if (Redis.connected) {
-                String cachedSong = Redis.jedis.get("youtube:" + query);
+            Jedis currentJedis = Redis.getJedis();
+
+            if (Redis.connected && currentJedis != null) {
+                String cachedSong = currentJedis.get("youtube:" + query);
 
                 if (cachedSong != null) {
                     SongData cachedSongData = Utils.gson.fromJson(cachedSong, SongData.class);
@@ -165,8 +172,8 @@ public class YoutubeUtils {
                         logger.info("Using cached song info for " + query);
                         return cachedSongData;
                     } else {
-                        Redis.jedis.del("youtube:" + query);
-                        Redis.jedis.del("youtube:" + cachedSongData.getId());
+                        currentJedis.del("youtube:" + query);
+                        currentJedis.del("youtube:" + cachedSongData.getId());
                         logger.info("IP changed. Invalidated cache for " + query);
                     }
                 }
@@ -191,10 +198,12 @@ public class YoutubeUtils {
             SongData videoInfo = getSongDataByVideoDetails(result);
             long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
 
-            if (Redis.connected && expireSeconds > 0) {
+            Jedis currentJedis = Redis.getJedis();
+
+            if (Redis.connected && currentJedis != null && expireSeconds > 0) {
                 String jsonVideoInfo = Utils.gson.toJson(videoInfo);
-                Redis.jedis.setex("youtube:" + query, expireSeconds, jsonVideoInfo);
-                Redis.jedis.setex("youtube:" + result.getVideoID(), expireSeconds, jsonVideoInfo);
+                currentJedis.setex("youtube:" + query, expireSeconds, jsonVideoInfo);
+                currentJedis.setex("youtube:" + result.getVideoID(), expireSeconds, jsonVideoInfo);
             }
 
             return videoInfo;
