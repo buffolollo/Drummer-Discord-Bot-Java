@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-
+import redis.clients.jedis.Jedis;
 import org.apache.hc.core5.http.ParseException;
 
 import se.michaelthelin.spotify.SpotifyApi;
@@ -134,7 +134,9 @@ public class SpotifyUtils {
         String trackId = extractTrackId(query);
 
         try {
-            String cachedTrack = Redis.connected ? Redis.jedis.get("spotify:" + trackId) : null;
+            Jedis currentJedis = Redis.getJedis();
+
+            String cachedTrack = currentJedis != null ? currentJedis.get("spotify:" + trackId) : null;
 
             if (cachedTrack != null) {
                 logger.info("Using cached track info for " + trackId);
@@ -176,7 +178,9 @@ public class SpotifyUtils {
         String playlistId = extractPlaylistId(url);
 
         try {
-            String cachedPlaylist = Redis.connected ? Redis.jedis.get("spotify:" +
+            Jedis currentJedis = Redis.getJedis();
+
+            String cachedPlaylist = currentJedis != null ? currentJedis.get("spotify:" +
                     playlistId) : null;
 
             if (cachedPlaylist != null) {
@@ -234,7 +238,13 @@ public class SpotifyUtils {
 
     public static void addCacheToRedis(String key, Object value) {
         try {
-            Redis.jedis.setex(key, Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
+            Jedis currentJedis = Redis.getJedis();
+
+            if (currentJedis == null) {
+                return;
+            }
+
+            currentJedis.setex(key, Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
                     Utils.gson.toJson(value));
         } catch (Exception e) {
             e.printStackTrace();

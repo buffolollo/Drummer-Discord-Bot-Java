@@ -15,7 +15,7 @@ public class Disconnect implements Command {
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         Queue queue = Queues.getQueue(event.getGuild().getId());
 
-        if (queue.getAudioChannel().getGuild().getAudioManager().getConnectedChannel() == null) {
+        if (event.getGuild().getAudioManager().getConnectedChannel() == null) {
             Resmessage.error(event, "**I'm not connected to a voice channel :x:**");
             return;
         }
@@ -28,7 +28,10 @@ public class Disconnect implements Command {
             Resmessage.send(event, "**Disconnected from voice channel :white_check_mark:**");
         } catch (Exception e) {
             System.out.println("An error occurred while trying to disconnect from the voice channel.");
+
             e.printStackTrace();
+
+            Resmessage.error(event, "**An error occurred while trying to disconnect from the voice channel :x:**");
         }
 
         if (queue != null) {
