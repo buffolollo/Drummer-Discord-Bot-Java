@@ -183,7 +183,6 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
       playbackMilliseconds += 20;
       return ByteBuffer.wrap(pcmFrame);
-
     } catch (IOException e) {
       LOGGER.error("Error providing PCM audio", e);
       isPlaying.set(false);
@@ -266,6 +265,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
   public void skipSong() {
     stop();
+
     isFirstReadAfterStart.set(true);
 
     Song nextSong = queue.removeFirstSong();
@@ -314,9 +314,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     isFirstReadAfterStart.set(true);
 
-    Song nextSong = queue.getSongs().get(index);
-    queue.setCurrentSong(nextSong);
-    queue.getSongs().remove(index);
+    Song nextSong = queue.getSongByIndex(index);
 
     if (nextSong != null) {
       try {
