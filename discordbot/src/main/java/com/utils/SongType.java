@@ -5,6 +5,7 @@ public class SongType {
         YOUTUBE,
         SOUNDCLOUD,
         ATTACHMENT,
-        SPOTIFY
+        SPOTIFY,
+        RADIO
     }
 }

@@ -40,6 +40,14 @@ public class Queue {
         return songs;
     }
 
+    public Song getSongByIndex(int index) {
+        Song song = songs.get(index);
+        setCurrentSong(song);
+        songs.remove(index);
+
+        return song;
+    }
+
     public String getSongsJson() {
         Gson gson = new Gson();
 
