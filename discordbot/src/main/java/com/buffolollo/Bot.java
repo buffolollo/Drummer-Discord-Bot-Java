@@ -3,7 +3,6 @@ package com.buffolollo;
 
 import club.minnced.discord.jdave.interop.JDaveSessionFactory;
 import com.Api.BotApi;
-import com.Api.Webserver;
 import com.utils.Color;
 import com.utils.CommandHandler;
 import com.utils.EventHandler;
@@ -29,8 +28,6 @@ public class Bot {
         logger.info("Starting bot");
 
         try {
-            Webserver.start();
-
             YAMLConfig.load();
         } catch (Exception e) {
             logger.error(Color.print("RED", "Error loading config: " + e.getMessage()));
@@ -85,13 +82,15 @@ public class Bot {
 
             logger.info(Color.print("GREEN", "Youtube service created"));
 
-            jda.awaitReady();
-
             BotApi.API(jda);
         } catch (Exception e) {
             logger.error(Color.print("RED", "Error creating youtube service"));
+        }
 
-            e.printStackTrace();
+        try {
+            jda.awaitReady();
+        } catch (InterruptedException e) {
+            logger.error(Color.print("RED", "Error waiting for JDA to be ready: " + e.getMessage()));
         }
     }
 }

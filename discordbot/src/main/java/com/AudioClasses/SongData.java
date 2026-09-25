@@ -9,10 +9,11 @@ public class SongData {
     private int duration;
     private long views, durationMS;
     private SongType.Types type;
+    private String query;
 
     public SongData(String title, String thumbnail, String id, String url, String channelName, String streamUrl,
             int duration,
-            long views, Types type) {
+            long views, Types type, String query) {
         this.title = title;
         this.thumbnail = thumbnail;
         this.id = id;
@@ -23,6 +24,7 @@ public class SongData {
         this.views = views;
         this.durationMS = duration * 1000;
         this.type = type;
+        this.query = query;
     }
 
     public String getTitle() {
@@ -73,6 +75,10 @@ public class SongData {
 
     public SongType.Types getType() {
         return type;
+    }
+
+    public String getQuery() {
+        return query;
     }
 
     public void setStreamUrl(String streamUrl) {

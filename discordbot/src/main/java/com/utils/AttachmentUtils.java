@@ -25,7 +25,7 @@ public class AttachmentUtils {
     }
 
     public static boolean isDiscordUrl(String query) {
-        String discordAttachmentRegex = "https://cdn\\.discordapp\\.com/attachments/(\\d{17,19})/(\\d{17,19})/(.+)";
+        String discordAttachmentRegex = "^https://(cdn\\.discordapp\\.com|media\\.discordapp\\.net)/attachments/\\d+/\\d+/.+";
         Pattern pattern = Pattern.compile(discordAttachmentRegex);
         return pattern.matcher(query).matches();
     }
@@ -97,7 +97,8 @@ public class AttachmentUtils {
                         filePath,
                         durationInSeconds,
                         0,
-                        SongType.Types.ATTACHMENT);
+                        SongType.Types.ATTACHMENT,
+                        filePath);
 
                 return songData;
             } catch (IOException e) {

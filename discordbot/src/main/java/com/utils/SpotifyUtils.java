@@ -47,7 +47,7 @@ public class SpotifyUtils {
 
             spotifyApi.setAccessToken(clientCredentials.getAccessToken());
         } catch (IOException | SpotifyWebApiException | ParseException e) {
-            e.printStackTrace();
+            logger.error("Error refreshing Spotify access token: " + e.getMessage());
         }
     }
 
@@ -144,7 +144,7 @@ public class SpotifyUtils {
                 return Utils.gson.fromJson(cachedTrack, Track.class);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Error fetching track from Redis cache: " + e.getMessage());
         }
 
         try {
@@ -168,7 +168,7 @@ public class SpotifyUtils {
                 }
             }
 
-            e.printStackTrace();
+            logger.error("Error fetching track from Spotify: " + e.getMessage());
 
             return null;
         }
@@ -199,7 +199,7 @@ public class SpotifyUtils {
                 return trackList;
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Error fetching playlist from Redis cache: " + e.getMessage());
         }
 
         GetPlaylistsItemsRequest request = spotifyApi.getPlaylistsItems(playlistId).build();
@@ -230,24 +230,23 @@ public class SpotifyUtils {
                 }
             }
 
-            e.printStackTrace();
+            logger.error("Error fetching playlist from Spotify: " + e.getMessage());
 
             return null;
         }
     }
 
     public static void addCacheToRedis(String key, Object value) {
-        try {
-            Jedis currentJedis = Redis.getJedis();
-
+        try (Jedis currentJedis = Redis.getJedis()) {
             if (currentJedis == null) {
                 return;
             }
 
-            currentJedis.setex(key, Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString()),
-                    Utils.gson.toJson(value));
+            int duration = Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString());
+            currentJedis.setex(key, duration, Utils.gson.toJson(value));
+
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Error adding cache to Redis: " + e.getMessage());
         }
     }
 }

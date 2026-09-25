@@ -2,8 +2,6 @@ package com.functions;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import com.AudioClasses.SongData;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import org.apache.logging.log4j.LogManager;
@@ -29,11 +27,7 @@ public class Search {
 
         // YOUTUBE URL
         if (Urls.isYouTubeURL(query)) {
-            String videoId = Urls.extractVideoId(query);
-
-            logger.info("Video ID: " + videoId);
-
-            SongData songData = YoutubeUtils.getSongDataByVideoId(videoId);
+            SongData songData = YoutubeUtils.getSongDataByUrl(query);
 
             Resmessage.send(message, "**Found 🎧** `" + songData.getTitle() + "`");
 
@@ -44,20 +38,14 @@ public class Search {
             // SONG ATTACHMENT
         } else if (AttachmentUtils.isSongAttachment(query) || AttachmentUtils.isDiscordUrl(query)
                 || AttachmentUtils.isJellyfinUrl(query)) {
-            CompletableFuture<SongData> future = AttachmentUtils.createSongData(query);
-
-            SongData songData;
-            try {
-                songData = future.get();
-
-                Resmessage.send(message, "**Found 🎧** `" + songData.getTitle() + "`");
-
-                QueueHandler.handle(client, message, songData);
-            } catch (InterruptedException | ExecutionException e) {
-                e.printStackTrace();
-
-                Resmessage.error(message, "Error processing attachment!");
-            }
+            AttachmentUtils.createSongData(query).thenAccept(songData -> {
+                if (songData != null) {
+                    Resmessage.send(message, "**Found 🎧** `" + songData.getTitle() + "`");
+                    QueueHandler.handle(client, message, songData);
+                } else {
+                    Resmessage.error(message, "Error processing attachment!");
+                }
+            });
 
             // SPOTIFY TRACK
         } else if (SpotifyUtils.validateSpotifyUrl(query) == SpotifyUrlType.TRACK) {
@@ -126,6 +114,9 @@ public class Search {
             message.getChannel().sendMessage("Playlist added!").queue();
 
         } else {
+            // to lower case
+            query = query.toLowerCase();
+
             SongData songData = YoutubeUtils.searchSong(query);
 
             if (songData == null) {
