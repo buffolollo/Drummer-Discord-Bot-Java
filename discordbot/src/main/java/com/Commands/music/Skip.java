@@ -17,7 +17,7 @@ public class Skip implements Command {
         if (queue == null) {
             event.getChannel().sendMessage("No queue").queue();
         } else {
-            queue.getAudioHandler().skipSong();
+            queue.getAudioHandler().skipSong(false);
 
             event.getChannel().sendMessage("Song skipped").queue();
         }

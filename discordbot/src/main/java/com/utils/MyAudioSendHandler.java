@@ -5,7 +5,7 @@ import net.dv8tion.jda.api.audio.AudioSendHandler;
 import net.dv8tion.jda.api.entities.Guild;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-
+import redis.clients.jedis.Jedis;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -25,6 +25,9 @@ import com.functions.Resmessage;
 public class MyAudioSendHandler implements AudioSendHandler {
   private static final int AUDIO_FRAME_SIZE = 3840;
   private static final Logger LOGGER = LogManager.getLogger(MyAudioSendHandler.class);
+
+  private static final int MAX_RETRY_ATTEMPTS = 2;
+  private int currentRetryAttempt = 0;
 
   private Queue queue;
 
@@ -173,7 +176,18 @@ public class MyAudioSendHandler implements AudioSendHandler {
       byte[] pcmFrame = ffmpegInputStream.readNBytes(AUDIO_FRAME_SIZE);
 
       if (pcmFrame.length < AUDIO_FRAME_SIZE) {
-        skipSong();
+        LOGGER.warn("Incomplete audio read. {} bytes read out of {}. The stream may have ended, or an error occurred.",
+            pcmFrame.length, AUDIO_FRAME_SIZE);
+
+        if (pcmFrame.length == 0 && getPlayingTime() < 5) {
+          LOGGER.error(
+              "Failed to read at the beginning of the song (current duration: {}s). The stream may have expired.",
+              getPlayingTime());
+          handleStreamError();
+          return null;
+        }
+
+        skipSong(false);
         return null;
       }
 
@@ -186,6 +200,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
     } catch (IOException e) {
       LOGGER.error("Error providing PCM audio", e);
       isPlaying.set(false);
+      handleStreamError();
       return null;
     }
   }
@@ -263,9 +278,9 @@ public class MyAudioSendHandler implements AudioSendHandler {
     }
   }
 
-  public void skipSong() {
+  public void skipSong(boolean withError) {
     stop();
-
+    currentRetryAttempt = 0;
     isFirstReadAfterStart.set(true);
 
     Song nextSong = queue.removeFirstSong();
@@ -278,13 +293,16 @@ public class MyAudioSendHandler implements AudioSendHandler {
         LOGGER.error("Error playing next song", e);
       }
     } else {
-      handleQueueEnd();
+      handleQueueEnd(withError);
     }
   }
 
-  private void handleQueueEnd() {
-    Resmessage.send(queue.getMessage(),
-        "**No queue, there are no more songs to play!**");
+  private void handleQueueEnd(boolean withError) {
+    if (withError) {
+      Resmessage.error(queue.getMessage(), "Error playing the last song!");
+    } else {
+      Resmessage.send(queue.getMessage(), "**No more songs in the queue!**");
+    }
 
     String guildId = queue.getGuildId();
     JDA jda = queue.getMessage().getJDA();
@@ -307,6 +325,51 @@ public class MyAudioSendHandler implements AudioSendHandler {
         LOGGER.error("Error leaving voice channel", e);
       }
     }, seconds, TimeUnit.SECONDS);
+  }
+
+  private void handleStreamError() {
+    if (currentRetryAttempt < MAX_RETRY_ATTEMPTS) {
+      currentRetryAttempt++;
+      LOGGER.info("Attempt to recover the stream failed. Attempt {} to {}", currentRetryAttempt,
+          MAX_RETRY_ATTEMPTS);
+
+      try {
+        Song currentSong = queue.getCurrentSong();
+        if (currentSong != null) {
+          LOGGER.info("Generate new URL for video ID: {}", currentSong.getId());
+          String newStreamUrl = YoutubeUtils.getStreamUrlByUrl(currentSong.getUrl());
+
+          if (newStreamUrl != null && !newStreamUrl.isEmpty()) {
+            currentSong.setStreamUrl(newStreamUrl);
+
+            try {
+              Jedis jedis = Redis.getJedis();
+              if (jedis != null) {
+                jedis.del("youtube:" + currentSong.getId());
+                jedis.del("youtube:" + currentSong.getQuery());
+              }
+            } catch (Exception e) {
+              LOGGER.error("Error saving new stream URL to Redis", e);
+            }
+
+            int resumeTime = getPlayingTime();
+            LOGGER.info("Resume playback from {} seconds with the new stream URL.", resumeTime);
+
+            startFFmpegProcessSub(resumeTime, null, 0);
+            play();
+          } else {
+            LOGGER.error("Failed to generate a new stream URL for video ID: {}", currentSong.getId());
+            skipSong(true);
+          }
+        }
+      } catch (Exception e) {
+        LOGGER.error("Error while trying to recover the stream", e);
+        skipSong(true);
+      }
+    } else {
+      LOGGER.error("Reached the maximum number of attempts to recover. Skipping to the next song.");
+      skipSong(true);
+    }
   }
 
   public void playSongByIndex(int index) {

@@ -14,5 +14,6 @@
       }
     ],
     "compounds": []
-  }
+  },
+  "java.debug.settings.onBuildFailureProceed": true
 }

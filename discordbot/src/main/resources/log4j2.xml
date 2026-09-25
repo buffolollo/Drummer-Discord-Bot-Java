@@ -1,17 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Configuration status="INFO">
+<Configuration status="WARN">
+    <Properties>
+        <Property name="LOG_DIR">logs</Property>
+        <Property name="APP_NAME">drummer_java</Property>
+        <Property name="LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n</Property>
+    </Properties>
+
     <Appenders>
-        <Console name="ConsoleAppender" target="SYSTEM_OUT">
-            <PatternLayout pattern="%d{HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n" />
+        <!-- RollingFile con buffer I/O da 256KB e compressione gz -->
+        <RollingFile name="RollingFileAppender"
+            fileName="${LOG_DIR}/${APP_NAME}.log"
+            filePattern="${LOG_DIR}/archive/${APP_NAME}-%d{yyyy-MM-dd}-%i.log.gz"
+            immediateFlush="false"
+            bufferedIO="true"
+            bufferSize="262144">
+            <PatternLayout pattern="${LOG_PATTERN}" />
+            <Policies>
+                <!-- Ruota ogni giorno -->
+                <TimeBasedTriggeringPolicy interval="1" modulate="true" />
+                <!-- Ruota se supera i 100 MB -->
+                <SizeBasedTriggeringPolicy size="100MB" />
+            </Policies>
+            <!-- Mantiene fino a 30 file compressi al giorno -->
+            <DefaultRolloverStrategy max="30" />
+        </RollingFile>
+
+        <!-- ConsoleAppender: lascialo solo se indispensabile (es. Docker/Kubernetes) -->
+        <Console name="ConsoleAppender" target="SYSTEM_OUT" follow="true">
+            <PatternLayout pattern="${LOG_PATTERN}" />
         </Console>
-        <File name="FileAppender" fileName="your_application_name-${date:yyyyMMdd}.log" immediateFlush="false" append="true">
-            <PatternLayout pattern="%d{yyy-MM-dd HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n"/>
-        </File>
     </Appenders>
+
     <Loggers>
-        <Root level="debug">
+        <!-- AsyncRoot richiede la dipendenza disruptor nel pom.xml / build.gradle -->
+        <AsyncRoot level="debug" includeLocation="false">
+            <AppenderRef ref="RollingFileAppender" />
             <AppenderRef ref="ConsoleAppender" />
-            <AppenderRef ref="FileAppender"/>
-        </Root>
+        </AsyncRoot>
     </Loggers>
 </Configuration>

@@ -9,7 +9,7 @@ public class Song extends SongData {
     public Song(SongData songData, MessageReceivedEvent message) {
         super(songData.getTitle(), songData.getThumbnail(), songData.getId(), songData.getUrl(),
                 songData.getChannelName(), songData.getStreamUrl(),
-                songData.getDuration(), songData.getViews(), songData.getType());
+                songData.getDuration(), songData.getViews(), songData.getType(), songData.getQuery());
 
         this.member = message.getMember();
     }

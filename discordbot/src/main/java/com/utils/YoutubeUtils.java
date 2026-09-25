@@ -46,7 +46,9 @@ public class YoutubeUtils {
 
     private static final YoutubeDownloader downloader = new YoutubeDownloader();
 
-    public static SongData getSongDataByVideoId(String videoId) {
+    public static SongData getSongDataByUrl(String url) {
+        String videoId = Urls.extractVideoId(url);
+
         try {
             Jedis currentJedis = Redis.getJedis();
 
@@ -60,26 +62,89 @@ public class YoutubeUtils {
             logger.error("Error reading cache for " + videoId, e);
         }
 
-        it.buffolollo.VideoDetails result = searcher.searchByVideoID(videoId);
+        String[] command = new String[] {
+                "./yt-dlp_linux",
+                "--no-playlist",
+                "-f", "251/140/bestaudio",
+                "--dump-json",
+                "-q",
+                "--no-warnings",
+                url
+        };
 
-        if (result == null) {
+        logger.info("Executing yt-dlp dump-json per ID: " + videoId);
+
+        try {
+            ProcessBuilder processBuilder = new ProcessBuilder(command);
+            Process process = processBuilder.start();
+
+            StringBuilder jsonBuilder = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    jsonBuilder.append(line);
+                }
+            }
+
+            process.waitFor();
+            String jsonOutput = jsonBuilder.toString();
+
+            if (jsonOutput.isEmpty()) {
+                logger.error("Nessun output json da yt-dlp per il video: " + videoId);
+                return null;
+            }
+
+            com.google.gson.JsonObject jsonObject = com.google.gson.JsonParser.parseString(jsonOutput)
+                    .getAsJsonObject();
+
+            String title = jsonObject.has("title") && !jsonObject.get("title").isJsonNull()
+                    ? jsonObject.get("title").getAsString()
+                    : "Unknown Title";
+            String thumbnail = jsonObject.has("thumbnail") && !jsonObject.get("thumbnail").isJsonNull()
+                    ? jsonObject.get("thumbnail").getAsString()
+                    : "";
+            String channelName = jsonObject.has("uploader") && !jsonObject.get("uploader").isJsonNull()
+                    ? jsonObject.get("uploader").getAsString()
+                    : "Unknown Channel";
+            int duration = jsonObject.has("duration") && !jsonObject.get("duration").isJsonNull()
+                    ? jsonObject.get("duration").getAsInt()
+                    : 0;
+            long views = jsonObject.has("view_count") && !jsonObject.get("view_count").isJsonNull()
+                    ? jsonObject.get("view_count").getAsLong()
+                    : 0;
+
+            String streamUrl = jsonObject.has("url") && !jsonObject.get("url").isJsonNull()
+                    ? jsonObject.get("url").getAsString()
+                    : null;
+
+            if (streamUrl != null) {
+                SongData songData = new SongData(title, thumbnail, videoId, url, channelName, streamUrl, duration,
+                        views,
+                        SongType.Types.YOUTUBE, url);
+
+                long expireSeconds = getExpireSeconds(streamUrl);
+
+                if (Redis.connected && expireSeconds > 0) {
+                    try (Jedis currentJedis = Redis.getJedis()) {
+                        if (currentJedis != null) {
+                            currentJedis.setex("youtube:" + videoId, expireSeconds, Utils.gson.toJson(songData));
+                        }
+                    } catch (Exception e) {
+                        logger.error("Error saving to cache for " + videoId, e);
+                    }
+                }
+
+                return songData;
+            } else {
+                logger.error("Fallita estrazione stream URL dal JSON yt-dlp per: " + videoId);
+                return null;
+            }
+
+            //
+        } catch (Exception e) {
+            logger.error("Errore fatale ottenendo SongData via yt-dlp per " + videoId, e);
             return null;
         }
-
-        SongData songData = getSongDataByVideoDetails(result);
-        long expireSeconds = getExpireSeconds(songData.getStreamUrl());
-
-        Jedis currentJedis = Redis.getJedis();
-
-        if (Redis.connected && currentJedis != null && expireSeconds > 0) {
-            try {
-                currentJedis.setex("youtube:" + videoId, expireSeconds, Utils.gson.toJson(songData));
-            } catch (Exception e) {
-                logger.error("Error saving to cache for " + videoId, e);
-            }
-        }
-
-        return songData;
     }
 
     public static String getStreamUrlByUrl(String url) {
@@ -138,7 +203,7 @@ public class YoutubeUtils {
 
         String streamUrl = getStreamUrlByUrl(url);
 
-        return new SongData(title, thumbnail, id, url, channelName, streamUrl, duration, views, type);
+        return new SongData(title, thumbnail, id, url, channelName, streamUrl, duration, views, type, url);
     }
 
     public static String getURLStream(VideoInfo video) {
@@ -168,6 +233,13 @@ public class YoutubeUtils {
                     String cachedSongIpAddress = getIpAddress(cachedSongData.getStreamUrl());
                     String currentIpAddress = PublicIPFinder.ipAddress;
 
+                    /*
+                     * questo blocco di codice mi serve perchè quando lavoro il locale con il bot di
+                     * test
+                     * e riproduco delle canzoni, l'ip di youtube risulta quello del mio wifi a casa
+                     * quando accendo il bot sulla macchina server con l'altro ip la riproduzione
+                     * fallisce.
+                     */
                     if (cachedSongIpAddress != null && cachedSongIpAddress.equals(currentIpAddress)) {
                         logger.info("Using cached song info for " + query);
                         return cachedSongData;
@@ -198,12 +270,16 @@ public class YoutubeUtils {
             SongData videoInfo = getSongDataByVideoDetails(result);
             long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
 
-            Jedis currentJedis = Redis.getJedis();
-
-            if (Redis.connected && currentJedis != null && expireSeconds > 0) {
-                String jsonVideoInfo = Utils.gson.toJson(videoInfo);
-                currentJedis.setex("youtube:" + query, expireSeconds, jsonVideoInfo);
-                currentJedis.setex("youtube:" + result.getVideoID(), expireSeconds, jsonVideoInfo);
+            if (Redis.connected && expireSeconds > 0) {
+                try (Jedis currentJedis = Redis.getJedis()) {
+                    if (currentJedis != null) {
+                        String jsonVideoInfo = Utils.gson.toJson(videoInfo);
+                        currentJedis.setex("youtube:" + query, expireSeconds, jsonVideoInfo);
+                        currentJedis.setex("youtube:" + result.getVideoID(), expireSeconds, jsonVideoInfo);
+                    }
+                } catch (Exception e) {
+                    logger.error("Error saving cache for query: " + query, e);
+                }
             }
 
             return videoInfo;
@@ -282,25 +358,26 @@ public class YoutubeUtils {
                 .build();
     }
 
-    public static SongData createSongData(VideoInfo video) {
-        VideoDetails info = video.details();
-        String title = info.title();
+    // public static SongData createSongData(VideoInfo video) {
+    // VideoDetails info = video.details();
+    // String title = info.title();
 
-        String thumbnail = "";
-        if (info.thumbnails() != null && !info.thumbnails().isEmpty()) {
-            thumbnail = info.thumbnails().get(info.thumbnails().size() - 1);
-        }
+    // String thumbnail = "";
+    // if (info.thumbnails() != null && !info.thumbnails().isEmpty()) {
+    // thumbnail = info.thumbnails().get(info.thumbnails().size() - 1);
+    // }
 
-        String id = info.videoId();
-        String url = "https://www.youtube.com/watch?v=" + id;
-        String channelName = info.author();
-        int duration = info.lengthSeconds();
-        long views = info.viewCount();
-        SongType.Types type = SongType.Types.YOUTUBE;
-        String streamUrl = getURLStream(video);
+    // String id = info.videoId();
+    // String url = "https://www.youtube.com/watch?v=" + id;
+    // String channelName = info.author();
+    // int duration = info.lengthSeconds();
+    // long views = info.viewCount();
+    // SongType.Types type = SongType.Types.YOUTUBE;
+    // String streamUrl = getURLStream(video);
 
-        return new SongData(title, thumbnail, id, url, channelName, streamUrl, duration, views, type);
-    }
+    // return new SongData(title, thumbnail, id, url, channelName, streamUrl,
+    // duration, views, type, query);
+    // }
 
     private static String getUrlParameter(String url, String paramName) {
         if (url == null || !url.contains("?")) {

@@ -1,57 +1,53 @@
 package com.utils;
 
+import com.AudioClasses.SongData;
+import java.util.ArrayList;
+import java.util.List;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import redis.clients.jedis.Jedis;
+import redis.clients.jedis.JedisPool;
+import redis.clients.jedis.JedisPoolConfig;
 import redis.clients.jedis.exceptions.JedisConnectionException;
 
 public class Redis {
     private static final Logger logger = LogManager.getLogger(Redis.class);
 
-    private static Jedis jedis;
+    private static JedisPool jedisPool;
     public static boolean connected = false;
 
     public static void connect() {
         try {
-            if (jedis != null) {
-                try {
-                    jedis.close();
-                } catch (Exception ignored) {
+            if (jedisPool != null && !jedisPool.isClosed()) {
+                jedisPool.close();
+            }
+
+            JedisPoolConfig poolConfig = new JedisPoolConfig();
+            poolConfig.setMaxTotal(20);
+            poolConfig.setMaxIdle(5);
+            poolConfig.setTestOnBorrow(true);
+
+            jedisPool = new JedisPool(poolConfig, "188.228.194.168", 6428, 2000, "RootRoot");
+
+            try (Jedis testJedis = jedisPool.getResource()) {
+                String response = testJedis.ping();
+                if (!"PONG".equals(response)) {
+                    throw new Exception("Failed to connect to Redis.");
                 }
             }
 
-            jedis = new Jedis("188.228.194.168", 6428);
-            jedis.auth("RootRoot");
-
-            String response = jedis.ping();
-
-            if (!"PONG".equals(response)) {
-                throw new Exception("Failed to connect to Redis.");
-            }
-
-            logger.info(Color.print("GREEN", "Successfully connected to Redis cache.", true));
+            logger.info(Color.print("GREEN", "Successfully connected to Redis cache via JedisPool.", true));
             connected = true;
-
         } catch (Exception e) {
             connected = false;
-            jedis = null;
+            jedisPool = null;
             String errorMessage = Color.print("RED", "Failed to connect to Redis cache: " + e.getMessage(), true);
             logger.error(errorMessage);
         }
     }
 
-    private static boolean isConnectionAlive() {
-        if (jedis == null)
-            return false;
-        try {
-            return "PONG".equals(jedis.ping());
-        } catch (JedisConnectionException e) {
-            return false;
-        }
-    }
-
     public static Jedis getJedis() {
-        if (!isConnectionAlive()) {
+        if (jedisPool == null || jedisPool.isClosed()) {
             connected = false;
             logger.warn(
                     Color.print("YELLOW", "Redis connection lost or not initialized. Attempting to connect...", true));
@@ -64,6 +60,37 @@ public class Redis {
             return null;
         }
 
-        return jedis;
+        try {
+            return jedisPool.getResource();
+        } catch (JedisConnectionException e) {
+            logger.error("Impossibile ottenere una connessione dal pool Redis", e);
+            return null;
+        }
+    }
+
+    public static List<SongData> getCachedSongs() {
+        List<SongData> cachedList = new ArrayList<>();
+        java.util.Set<String> processedIds = new java.util.HashSet<>();
+
+        try (Jedis jedis = Redis.getJedis()) {
+            if (jedis != null) {
+                java.util.Set<String> keys = jedis.keys("youtube:*");
+
+                for (String key : keys) {
+                    String json = jedis.get(key);
+                    if (json != null) {
+                        SongData songData = Utils.gson.fromJson(json, SongData.class);
+                        if (songData != null && !processedIds.contains(songData.getId())) {
+                            cachedList.add(songData);
+                            processedIds.add(songData.getId());
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            logger.error("Errore durante il recupero della cache da Redis", e);
+        }
+
+        return cachedList;
     }
 }

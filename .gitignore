@@ -1,6 +1,9 @@
 discordbot/target
 yt-dlp_linux
 
+# Logs
+logs/
+
 # Compiled class file
 *.class
 

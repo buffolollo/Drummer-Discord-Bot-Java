@@ -4,6 +4,10 @@ import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
 import it.buffolollo.Api;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.util.Enumeration;
 
 import net.dv8tion.jda.api.JDA;
 import org.apache.logging.log4j.LogManager;
@@ -11,6 +15,45 @@ import org.apache.logging.log4j.Logger;
 
 public class BotApi {
     private static Logger logger = LogManager.getLogger(BotApi.class);
+
+    private static String getLocalIp() {
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+
+            while (interfaces.hasMoreElements()) {
+                NetworkInterface networkInterface = interfaces.nextElement();
+
+                if (!networkInterface.isUp() || networkInterface.isLoopback() || networkInterface.isVirtual()) {
+                    continue;
+                }
+
+                Enumeration<InetAddress> addresses = networkInterface.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress address = addresses.nextElement();
+
+                    if (address.isLoopbackAddress() || address.isAnyLocalAddress()) {
+                        continue;
+                    }
+
+                    String hostAddress = address.getHostAddress();
+                    if (hostAddress.contains(":")) {
+                        continue;
+                    }
+
+                    return hostAddress;
+                }
+            }
+        } catch (SocketException e) {
+            logger.error("Unable to detect local IP address", e);
+        }
+
+        try {
+            return InetAddress.getLocalHost().getHostAddress();
+        } catch (Exception e) {
+            logger.error("Unable to resolve fallback local IP address", e);
+            return "localhost";
+        }
+    }
 
     public static void API(JDA client) {
         int port = 8086;
@@ -48,10 +91,10 @@ public class BotApi {
             });
 
             api.listen(() -> {
-                logger.info("⚡️Server is running at http://192.168.1.232:" + port);
+                logger.info("⚡️ Server is running at http://" + getLocalIp() + ":" + port);
             });
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.error("Failed to start API server", e);
         }
     }
 }
