@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-
+import com.AudioClasses.Filter;
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
 import com.AudioClasses.Song;
@@ -66,7 +66,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
    * ============================================================
    */
 
-  private String[] buildFFmpegCommand(int seek, String filter, int power) {
+  private String[] buildFFmpegCommand(int seek, Filter filter) {
     List<String> command = new ArrayList<>();
     command.add(YAMLConfig.config.get("ffmpegPath").toString());
 
@@ -86,8 +86,16 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     double volume = queue.getVolume() / 100.0;
     StringBuilder filterBuilder = new StringBuilder("volume=").append(volume);
-    if (filter != null && !filter.isEmpty()) {
-      filterBuilder.append(",").append(filter).append(power);
+
+    // Apply the filter if it's not null and not empty
+    if (filter != null) {
+      LOGGER.info("Applying filter: {} with power: {}", filter.getName(), filter.getPower());
+      String filterValue = filter.getValue();
+      filterBuilder.append(",").append(filterValue);
+
+      if (filter.isNeedPower()) {
+        filterBuilder.append(filter.getPower());
+      }
     }
 
     command.add("-af");
@@ -103,7 +111,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
     return command.toArray(new String[0]);
   }
 
-  private synchronized void startFFmpegProcessSub(int seek, String filter, int power) throws IOException {
+  private synchronized void startFFmpegProcessSub(int seek, Filter filter) throws IOException {
     Song currentSong = queue.getCurrentSong();
 
     if (currentSong == null) {
@@ -112,7 +120,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     cleanupResources();
 
-    String[] cmd = buildFFmpegCommand(seek, filter, power);
+    String[] cmd = buildFFmpegCommand(seek, filter);
     ProcessBuilder pb = new ProcessBuilder(cmd);
     pb.redirectErrorStream(true);
 
@@ -123,11 +131,11 @@ public class MyAudioSendHandler implements AudioSendHandler {
   }
 
   private void startFFmpegProcess(int seek) throws IOException {
-    startFFmpegProcessSub(seek, null, 0);
+    startFFmpegProcessSub(seek, null);
   }
 
-  private void startFFmpegProcess(int seek, String filter, int power) throws IOException {
-    startFFmpegProcessSub(seek, filter, power);
+  private void startFFmpegProcess(int seek, Filter filter) throws IOException {
+    startFFmpegProcessSub(seek, filter);
   }
 
   /**
@@ -287,7 +295,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     if (nextSong != null) {
       try {
-        startFFmpegProcess(0, null, 0);
+        startFFmpegProcess(0, null);
         play();
       } catch (IOException e) {
         LOGGER.error("Error playing next song", e);
@@ -328,6 +336,8 @@ public class MyAudioSendHandler implements AudioSendHandler {
   }
 
   private void handleStreamError() {
+    queue.getMessage().getChannel().sendMessage("⚠️ Error playing the song. Attempting to recover...").queue();
+
     if (currentRetryAttempt < MAX_RETRY_ATTEMPTS) {
       currentRetryAttempt++;
       LOGGER.info("Attempt to recover the stream failed. Attempt {} to {}", currentRetryAttempt,
@@ -352,10 +362,12 @@ public class MyAudioSendHandler implements AudioSendHandler {
               LOGGER.error("Error saving new stream URL to Redis", e);
             }
 
-            int resumeTime = getPlayingTime();
+            int resumeTime = getPlayingTime() + queue.getAddTime();
             LOGGER.info("Resume playback from {} seconds with the new stream URL.", resumeTime);
 
-            startFFmpegProcessSub(resumeTime, null, 0);
+            isFirstReadAfterStart.set(true);
+
+            startFFmpegProcessSub(resumeTime, null);
             play();
           } else {
             LOGGER.error("Failed to generate a new stream URL for video ID: {}", currentSong.getId());
@@ -407,22 +419,32 @@ public class MyAudioSendHandler implements AudioSendHandler {
     }
   }
 
-  public void setFilter(String filter, int power) {
+  public void setFilter(Filter filter) {
     int currentTime = getPlayingTime() + queue.getAddTime();
 
     destroy();
-
-    isFirstReadAfterStart.set(true);
-
+    isFirstReadAfterStart.set(false);
     Song currentSong = queue.getCurrentSong();
 
     if (currentSong != null) {
       try {
-        LOGGER.info("Applying filter {} with power {} at time {}", filter, power, currentTime);
-        startFFmpegProcess(currentTime, filter, power);
+        startFFmpegProcess(currentTime, filter);
+
+        queue.addTime(currentTime);
         play();
+
+        if (filter != null) {
+          queue.getMessage().getChannel()
+              .sendMessage("✅ **Filter applied:** `" + filter.getName() + "`").queue();
+        } else {
+          queue.getMessage().getChannel()
+              .sendMessage("✅ **Filters removed!** Normal playback resumed.").queue();
+        }
       } catch (IOException e) {
         LOGGER.error("Error while trying to play the audio: " + e.getMessage());
+
+        queue.getMessage().getChannel()
+            .sendMessage("⚠️ **Errore durante l'applicazione del filtro!**").queue();
       }
     }
   }
