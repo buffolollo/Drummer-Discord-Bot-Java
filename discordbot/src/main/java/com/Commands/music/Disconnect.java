@@ -8,8 +8,11 @@ import java.util.Arrays;
 import java.util.List;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public class Disconnect implements Command {
+    private static final Logger LOGGER = LogManager.getLogger(Disconnect.class);
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
@@ -20,22 +23,24 @@ public class Disconnect implements Command {
             return;
         }
 
+        if (queue != null) {
+            queue.setAcceptingRequests(false);
+
+            queue.getAudioHandler().destroy();
+
+            Queues.removeQueue(event.getGuild().getId());
+        }
+
         try {
             event.getGuild().getAudioManager().closeAudioConnection();
 
             event.getGuild().getAudioManager().setSendingHandler(null);
 
-            Resmessage.send(event, "**Disconnected from voice channel :white_check_mark:**");
+            Resmessage.send(event, "🛑 Disconnected and loading interrupted.");
         } catch (Exception e) {
-            System.out.println("An error occurred while trying to disconnect from the voice channel.");
-
-            e.printStackTrace();
+            LOGGER.error("An error occurred while trying to disconnect from the voice channel.", e);
 
             Resmessage.error(event, "**An error occurred while trying to disconnect from the voice channel :x:**");
-        }
-
-        if (queue != null) {
-            Queues.removeQueue(event.getGuild().getId());
         }
     }
 

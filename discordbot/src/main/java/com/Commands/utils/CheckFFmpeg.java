@@ -1,39 +1,51 @@
 package com.Commands.utils;
 
+import com.functions.Resmessage;
 import com.utils.Command;
 import com.utils.YAMLConfig;
 import java.io.BufferedReader;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.Arrays;
 import java.util.List;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public class CheckFFmpeg implements Command {
+    private static final Logger LOGGER = LogManager.getLogger(CheckFFmpeg.class);
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
-        // check if ffmpeg is installed
-
         try {
-            Process process = Runtime.getRuntime().exec(YAMLConfig.config.get("ffmpegPath").toString() + " -version");
-            System.out.println("FFmpeg is installed!");
+            ProcessBuilder pb = new ProcessBuilder(YAMLConfig.config.get("ffmpegPath").toString(), "-version");
+            pb.redirectErrorStream(true);
+            Process process = pb.start();
 
-            // print log
-            InputStream inputStream = process.getInputStream();
-            InputStreamReader inputStreamReader = new InputStreamReader(inputStream);
-            BufferedReader bufferedReader = new BufferedReader(inputStreamReader);
-            String line;
-            while ((line = bufferedReader.readLine()) != null) {
-                System.out.println(line);
+            try (BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+
+                String firstLine = bufferedReader.readLine();
+                if (firstLine != null) {
+                    LOGGER.info("FFmpeg check: " + firstLine);
+                }
+
+                while (bufferedReader.readLine() != null) {
+                }
             }
 
-            process.waitFor();
+            int exitCode = process.waitFor();
             process.destroy();
 
+            if (exitCode == 0) {
+                Resmessage.send(event, "✅ FFmpeg is installed and working!");
+            } else {
+                Resmessage.error(event, "⚠️ FFmpeg returned error code " + exitCode + "!");
+                LOGGER.error("FFmpeg check failed with exit code: " + exitCode);
+            }
+
         } catch (Exception e) {
-            System.out.println("FFmpeg is not installed!");
+            Resmessage.error(event, "⚠️ FFmpeg is not installed or not working! Please check the logs.");
+            LOGGER.error("FFmpeg execution failed! Exception: " + e.getMessage(), e);
         }
     }
 
@@ -64,6 +76,6 @@ public class CheckFFmpeg implements Command {
 
     @Override
     public List<String> getAliases() {
-        return Arrays.asList("chf", "chffmpeg");
+        return Arrays.asList("chf", "chffmpeg", "ff");
     }
 }

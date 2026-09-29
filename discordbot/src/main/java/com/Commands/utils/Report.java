@@ -3,12 +3,15 @@ package com.Commands.utils;
 import com.utils.Command;
 import java.util.Arrays;
 import java.util.List;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
 public class Report implements Command {
+    private static final Logger LOGGER = LogManager.getLogger(Report.class);
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
@@ -41,9 +44,11 @@ public class Report implements Command {
         command += message;
 
         try {
-            Runtime.getRuntime().exec(command);
+            new ProcessBuilder("sh", "-c", command).start();
+
+            LOGGER.info("Error report sent to Telegram.");
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.error("Failed to send error report to Telegram: " + e.getMessage());
         }
 
         EmbedBuilder embed = new EmbedBuilder();
@@ -66,7 +71,7 @@ public class Report implements Command {
 
             channel.sendMessage("<@690637465341526077>").addEmbeds(embed.build()).queue();
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.error("Failed to send error report to Discord channel: " + e.getMessage());
         }
 
         event.getChannel().sendMessage(

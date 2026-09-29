@@ -45,14 +45,22 @@ public class Play implements Command {
 
         Member bot = event.getGuild().getMemberById(client.getSelfUser().getId());
 
+        String guildId = event.getGuild().getId();
+        Queue queue = Queues.getQueue(guildId);
+
+        if (queue == null) {
+            queue = new Queue(guildId, event);
+            Queues.addQueue(guildId, queue);
+        }
+
+        queue.setAcceptingRequests(true);
+
         if (bot.getVoiceState().getChannel() == null) {
             Utils.createVoiceConnection(event);
-
             Resmessage.send(event, "**👍 Joined** `" + event.getMember().getVoiceState().getChannel().getName() + "`");
         }
 
         String query = String.join(" ", args);
-
         Search.search(query, client, event);
     }
 

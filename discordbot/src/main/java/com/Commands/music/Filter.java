@@ -2,6 +2,7 @@ package com.Commands.music;
 
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
+import com.functions.Resmessage;
 import com.utils.Command;
 import com.utils.Filters;
 import java.util.ArrayList;
@@ -55,6 +56,7 @@ public class Filter implements Command {
                     + "**⚙️ How to use:**\n"
                     + "> `!filter <name>` to enable a preset\n"
                     + "> `!filter <name> <value>` to adjust intensity\n"
+                    + "> `!filter help <name>` to get filter-specific help\n"
                     + "> `!filter off` to reset filters");
 
             if (parametricFilters.length() > 0) {
@@ -81,6 +83,33 @@ public class Filter implements Command {
 
         if (selectedFilter.equals("off")) {
             queue.getAudioHandler().setFilter(null);
+            return;
+        }
+
+        if (selectedFilter.equals("help")) {
+            String selectedFilterHelp = args.length >= 2 ? args[1].toLowerCase() : null;
+
+            if (selectedFilterHelp == null || !filters.containsKey(selectedFilterHelp)) {
+                event.getChannel().sendMessage("⚠️ Please specify a valid filter name to get help.\n"
+                        + "Usage: `!filter help <name>`").queue();
+                return;
+            }
+
+            com.AudioClasses.Filter filter = filters.get(selectedFilterHelp);
+            EmbedBuilder helpEmbed = new EmbedBuilder()
+                    .setTitle("🎛️ Filter Help: " + filter.getName())
+                    .setColor(0x5865F2)
+                    .setDescription(filter.getDescription());
+
+            if (filter.isNeedPower()) {
+                helpEmbed.addField("⚙️ Usage", "`!filter " + filter.getName() + " <value>`", false);
+                helpEmbed.addField("💡 Default Value", "`" + filter.getPower() + "`", false);
+            } else {
+                helpEmbed.addField("⚙️ Usage", "`!filter " + filter.getName() + "`", false);
+                helpEmbed.addField("💡 Note", "This is a static preset and does not accept numeric values.", false);
+            }
+
+            Resmessage.send(event, helpEmbed);
             return;
         }
 

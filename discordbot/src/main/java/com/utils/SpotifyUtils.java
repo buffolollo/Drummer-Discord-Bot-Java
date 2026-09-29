@@ -1,5 +1,8 @@
 package com.utils;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -18,6 +21,7 @@ import org.apache.hc.core5.http.ParseException;
 import se.michaelthelin.spotify.SpotifyApi;
 import se.michaelthelin.spotify.exceptions.SpotifyWebApiException;
 import se.michaelthelin.spotify.exceptions.detailed.UnauthorizedException;
+import se.michaelthelin.spotify.model_objects.IPlaylistItem;
 import se.michaelthelin.spotify.model_objects.credentials.ClientCredentials;
 import se.michaelthelin.spotify.model_objects.specification.Paging;
 import se.michaelthelin.spotify.model_objects.specification.PlaylistTrack;
@@ -59,6 +63,12 @@ public class SpotifyUtils {
         }
         return false;
     }
+
+    private static final Gson spotifyGson = new GsonBuilder()
+            .registerTypeAdapter(IPlaylistItem.class,
+                    (JsonDeserializer<IPlaylistItem>) (json, typeOfT, context) -> context.deserialize(json,
+                            Track.class))
+            .create();
 
     // Regular expression to match a Spotify URL
     public enum SpotifyUrlType {
@@ -133,9 +143,7 @@ public class SpotifyUtils {
     public static Track getTrack(String query) {
         String trackId = extractTrackId(query);
 
-        try {
-            Jedis currentJedis = Redis.getJedis();
-
+        try (Jedis currentJedis = Redis.getJedis()) {
             String cachedTrack = currentJedis != null ? currentJedis.get("spotify:" + trackId) : null;
 
             if (cachedTrack != null) {
@@ -177,63 +185,77 @@ public class SpotifyUtils {
     public static List<PlaylistTrack> getPlaylist(String url) {
         String playlistId = extractPlaylistId(url);
 
-        try {
-            Jedis currentJedis = Redis.getJedis();
+        // 1. Controllo in cache
+        try (Jedis currentJedis = Redis.getJedis()) {
+            if (currentJedis != null) {
+                String cachedPlaylist = currentJedis.get("spotify:" + playlistId);
 
-            String cachedPlaylist = currentJedis != null ? currentJedis.get("spotify:" +
-                    playlistId) : null;
+                if (cachedPlaylist != null) {
+                    logger.info("Using cached playlist info for " + playlistId);
+                    JsonArray jsonArray = JsonParser.parseString(cachedPlaylist).getAsJsonArray();
+                    List<PlaylistTrack> trackList = new ArrayList<>();
 
-            if (cachedPlaylist != null) {
-                logger.info("Using cached playlist info for " + playlistId);
+                    for (JsonElement jsonElement : jsonArray) {
+                        trackList.add(spotifyGson.fromJson(jsonElement, PlaylistTrack.class));
+                    }
 
-                JsonArray jsonArray = JsonParser.parseString(cachedPlaylist).getAsJsonArray();
-
-                List<PlaylistTrack> trackList = new ArrayList<>();
-
-                for (JsonElement jsonElement : jsonArray) {
-                    PlaylistTrack track = Utils.gson.fromJson(jsonElement, PlaylistTrack.class);
-
-                    trackList.add(track);
+                    return trackList;
                 }
-
-                return trackList;
             }
         } catch (Exception e) {
             logger.error("Error fetching playlist from Redis cache: " + e.getMessage());
         }
 
-        GetPlaylistsItemsRequest request = spotifyApi.getPlaylistsItems(playlistId).build();
+        List<PlaylistTrack> trackList = new ArrayList<>();
+        int offset = 0;
+        int limit = 100;
+        boolean hasNext = true;
 
-        try {
-            Paging<PlaylistTrack> playlist = request.execute();
+        while (hasNext) {
+            GetPlaylistsItemsRequest request = spotifyApi.getPlaylistsItems(playlistId)
+                    .limit(limit)
+                    .offset(offset)
+                    .build();
 
-            List<PlaylistTrack> trackList = Arrays.asList(playlist.getItems());
+            try {
+                Paging<PlaylistTrack> playlist = request.execute();
+                trackList.addAll(Arrays.asList(playlist.getItems()));
 
-            logger.info("Found playlist with {} tracks from spotify", trackList.size());
+                if (playlist.getNext() == null) {
+                    hasNext = false;
+                } else {
+                    offset += limit;
+                }
 
-            addCacheToRedis("spotify:" + playlistId, trackList);
+            } catch (IOException | SpotifyWebApiException | ParseException e) {
+                if (handleUnauthorizedException(e)) {
+                    try {
+                        Paging<PlaylistTrack> playlist = request.execute();
+                        trackList.addAll(Arrays.asList(playlist.getItems()));
 
-            return trackList;
-        } catch (IOException | SpotifyWebApiException | ParseException e) {
-
-            if (handleUnauthorizedException(e)) {
-                try {
-                    final Paging<PlaylistTrack> playlist = request.execute();
-
-                    List<PlaylistTrack> trackList = Arrays.asList(playlist.getItems());
-
-                    addCacheToRedis("spotify:" + playlistId, trackList);
-
-                    return trackList;
-                } catch (IOException | SpotifyWebApiException | ParseException ex) {
-                    ex.printStackTrace();
+                        if (playlist.getNext() == null) {
+                            hasNext = false;
+                        } else {
+                            offset += limit;
+                        }
+                    } catch (IOException | SpotifyWebApiException | ParseException ex) {
+                        logger.error("Error fetching playlist from Spotify after retry: " + ex.getMessage());
+                        break;
+                    }
+                } else {
+                    logger.error("Error fetching playlist from Spotify: " + e.getMessage());
+                    break;
                 }
             }
-
-            logger.error("Error fetching playlist from Spotify: " + e.getMessage());
-
-            return null;
         }
+
+        if (!trackList.isEmpty()) {
+            logger.info("Found playlist with {} tracks from Spotify", trackList.size());
+            addCacheToRedis("spotify:" + playlistId, trackList);
+            return trackList;
+        }
+
+        return null;
     }
 
     public static void addCacheToRedis(String key, Object value) {

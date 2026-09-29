@@ -20,7 +20,6 @@ import com.github.kiulian.downloader.YoutubeDownloader;
 import com.github.kiulian.downloader.downloader.request.RequestSearchResult;
 import com.github.kiulian.downloader.model.search.SearchResultVideoDetails;
 import com.github.kiulian.downloader.model.search.field.TypeField;
-import com.github.kiulian.downloader.model.videos.VideoDetails;
 import com.github.kiulian.downloader.model.videos.VideoInfo;
 import com.github.kiulian.downloader.model.videos.formats.AudioFormat;
 import com.github.kiulian.downloader.model.videos.quality.AudioQuality;
@@ -49,9 +48,7 @@ public class YoutubeUtils {
     public static SongData getSongDataByUrl(String url) {
         String videoId = Urls.extractVideoId(url);
 
-        try {
-            Jedis currentJedis = Redis.getJedis();
-
+        try (Jedis currentJedis = Redis.getJedis()) {
             String cachedVideoInfo = currentJedis != null ? currentJedis.get("youtube:" + videoId) : null;
 
             if (cachedVideoInfo != null) {
@@ -222,9 +219,7 @@ public class YoutubeUtils {
     }
 
     public static SongData searchSong(String query) {
-        try {
-            Jedis currentJedis = Redis.getJedis();
-
+        try (Jedis currentJedis = Redis.getJedis()) {
             if (Redis.connected && currentJedis != null) {
                 String cachedSong = currentJedis.get("youtube:" + query);
 
@@ -405,7 +400,7 @@ public class YoutubeUtils {
         return getUrlParameter(streamUrl, "ip");
     }
 
-    private static long getExpireSeconds(String streamUrl) {
+    public static long getExpireSeconds(String streamUrl) {
         String expireStr = getUrlParameter(streamUrl, "expire");
 
         if (expireStr != null) {
