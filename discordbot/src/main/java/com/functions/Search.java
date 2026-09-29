@@ -2,6 +2,9 @@ package com.functions;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import com.AudioClasses.Queue;
+import com.AudioClasses.Queues;
 import com.AudioClasses.SongData;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import org.apache.logging.log4j.LogManager;
@@ -13,7 +16,6 @@ import se.michaelthelin.spotify.model_objects.specification.Track;
 import com.utils.SpotifyUtils;
 import com.utils.SpotifyUtils.SpotifyUrlType;
 import com.utils.Urls;
-import com.utils.Utils;
 import com.utils.YoutubeUtils;
 import com.utils.AttachmentUtils;
 
@@ -25,7 +27,9 @@ public class Search {
     public static void search(String query, JDA client, MessageReceivedEvent message) {
         Resmessage.send(message, "🔎 **Searching** `" + query + "`");
 
+        // ---------------------------------
         // YOUTUBE URL
+        // ---------------------------------
         if (Urls.isYouTubeURL(query)) {
             SongData songData = YoutubeUtils.getSongDataByUrl(query);
 
@@ -35,7 +39,9 @@ public class Search {
 
             //
 
-            // SONG ATTACHMENT
+            // ---------------------------------
+            // SONG ATTACHMENT (MP3, WAV, etc.) OR DISCORD URL OR JELLYFIN URL
+            // ---------------------------------
         } else if (AttachmentUtils.isSongAttachment(query) || AttachmentUtils.isDiscordUrl(query)
                 || AttachmentUtils.isJellyfinUrl(query)) {
             AttachmentUtils.createSongData(query).thenAccept(songData -> {
@@ -47,7 +53,9 @@ public class Search {
                 }
             });
 
+            // ---------------------------------
             // SPOTIFY TRACK
+            // ---------------------------------
         } else if (SpotifyUtils.validateSpotifyUrl(query) == SpotifyUrlType.TRACK) {
 
             Track track = SpotifyUtils.getTrack(query);
@@ -76,7 +84,9 @@ public class Search {
 
             QueueHandler.handle(client, message, songData);
 
+            // ---------------------------------
             // SPOTIFY PLAYLIST
+            // ---------------------------------
         } else if (SpotifyUtils.validateSpotifyUrl(query) == SpotifyUrlType.PLAYLIST) {
 
             List<PlaylistTrack> playlist = SpotifyUtils.getPlaylist(query);
@@ -87,33 +97,47 @@ public class Search {
                 return;
             }
 
-            message.getChannel().sendMessage("Adding Playlist...").queue();
+            Resmessage.send(message,
+                    "Found playlist with " + playlist.size() + " tracks. Adding to queue in background...");
 
-            for (PlaylistTrack track : playlist) {
-                if (!Utils.checkVoiceChannel(message)) {
-                    break;
+            Queue queue = Queues.getQueue(message.getGuild().getId());
+
+            CompletableFuture.runAsync(() -> {
+                int added = 0;
+
+                for (PlaylistTrack track : playlist) {
+                    if (queue == null || !queue.isAcceptingRequests()) {
+                        logger.info("Playlist loading interrupted by !dis command.");
+                        break;
+                    }
+
+                    Track t = (Track) track.getTrack();
+
+                    String name = t.getName();
+                    String channelName = String.join(", ",
+                            Arrays.stream(t.getArtists()).map(ArtistSimplified::getName).toArray(CharSequence[]::new));
+
+                    String q = name + " " + channelName; // Example: "Song Name Artist1, Artist2"
+                    SongData songData = YoutubeUtils.searchSong(q);
+
+                    if (songData == null) {
+                        logger.warn("No results found for track: " + q);
+                        continue;
+                    }
+
+                    QueueHandler.handle(client, message, songData, true);
+                    added++;
                 }
 
-                Track t = (Track) track.getTrack();
-
-                String name = t.getName();
-                String channelName = String.join(", ",
-                        Arrays.stream(t.getArtists()).map(ArtistSimplified::getName).toArray(CharSequence[]::new));
-
-                String q = name + " " + channelName;
-
-                SongData songData = YoutubeUtils.searchSong(q);
-
-                if (songData == null) {
-                    continue;
+                if (queue != null && queue.isAcceptingRequests()) {
+                    message.getChannel().sendMessage("✅ Playlist added to the queue! (" + added + " tracks)").queue();
                 }
-
-                QueueHandler.handle(client, message, songData, true);
-            }
-
-            message.getChannel().sendMessage("Playlist added!").queue();
-
+            });
         } else {
+            // ---------------------------------
+            // SEARCH QUERY
+            // ---------------------------------
+
             // to lower case
             query = query.toLowerCase();
 

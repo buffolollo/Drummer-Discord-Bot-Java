@@ -13,6 +13,7 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
  * Queue class to manage the queue of songs to be played
  */
 public class Queue {
+    private volatile boolean acceptingRequests = true;
     private String guildId;
     private int volume = 100, addTime;
     private boolean paused/* , loopone, loopall */;
@@ -27,6 +28,13 @@ public class Queue {
     }
 
     // Getters and Setters
+    public boolean isAcceptingRequests() {
+        return acceptingRequests;
+    }
+
+    public void setAcceptingRequests(boolean acceptingRequests) {
+        this.acceptingRequests = acceptingRequests;
+    }
 
     public MessageReceivedEvent getMessage() {
         return message;

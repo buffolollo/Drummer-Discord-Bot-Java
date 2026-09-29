@@ -307,7 +307,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
   private void handleQueueEnd(boolean withError) {
     if (withError) {
-      Resmessage.error(queue.getMessage(), "Error playing the last song!");
+      Resmessage.error(queue.getMessage(), "**Error playing the last song!**");
     } else {
       Resmessage.send(queue.getMessage(), "**No more songs in the queue!**");
     }
@@ -359,13 +359,13 @@ public class MyAudioSendHandler implements AudioSendHandler {
                 jedis.del("youtube:" + currentSong.getQuery());
               }
             } catch (Exception e) {
-              LOGGER.error("Error saving new stream URL to Redis", e);
+              LOGGER.error("Error deleting cached video info ", e);
             }
 
             int resumeTime = getPlayingTime() + queue.getAddTime();
             LOGGER.info("Resume playback from {} seconds with the new stream URL.", resumeTime);
 
-            isFirstReadAfterStart.set(true);
+            isFirstReadAfterStart.set(false);
 
             startFFmpegProcessSub(resumeTime, null);
             play();
@@ -376,10 +376,13 @@ public class MyAudioSendHandler implements AudioSendHandler {
         }
       } catch (Exception e) {
         LOGGER.error("Error while trying to recover the stream", e);
+        Resmessage.error(queue.getMessage(), "⚠️ Error playing the song.");
         skipSong(true);
       }
     } else {
       LOGGER.error("Reached the maximum number of attempts to recover. Skipping to the next song.");
+      Resmessage.error(queue.getMessage(), "⚠️ Error playing the song. Skipping to the next song.");
+
       skipSong(true);
     }
   }

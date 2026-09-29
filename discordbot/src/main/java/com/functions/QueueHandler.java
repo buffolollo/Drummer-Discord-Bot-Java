@@ -21,26 +21,18 @@ public class QueueHandler {
 
     private static void queueHandler(JDA client, MessageReceivedEvent message, SongData songData, boolean playlist) {
         String guildId = message.getGuild().getId();
-
         Queue queue = Queues.getQueue(guildId);
 
+        if (queue == null || !queue.isAcceptingRequests()) {
+            return;
+        }
+
         Song song = new Song(songData, message);
+        queue.addSong(song);
 
-        if (queue == null) {
-            Queue queuenew = new Queue(guildId, message);
-
-            Queues.addQueue(guildId, queuenew);
-
-            queuenew.addSong(song);
-
-            PlayStream.playStream(client, queuenew, message);
+        if (queue.getSongs().size() == 1 && queue.getAudioHandler() == null) {
+            PlayStream.playStream(client, queue, message);
         } else {
-            if (!Utils.checkQueue(message)) {
-                return;
-            }
-
-            queue.addSong(song);
-
             if (!playlist) {
                 sendEmbedSong(song, message, queue.getSongs().size() - 1);
             }

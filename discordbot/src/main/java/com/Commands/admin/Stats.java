@@ -1,7 +1,9 @@
 package com.Commands.admin;
 
+import com.functions.Resmessage;
 import com.utils.Command;
 import java.lang.management.ManagementFactory;
+import java.time.Instant;
 import java.util.List;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
@@ -11,24 +13,43 @@ public class Stats implements Command {
 
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
-        EmbedBuilder embed = new EmbedBuilder();
-
         com.sun.management.OperatingSystemMXBean os = (com.sun.management.OperatingSystemMXBean) ManagementFactory
                 .getOperatingSystemMXBean();
 
-        long physicalMemorySize = os.getTotalMemorySize();
-        long freePhysicalMemory = os.getFreeMemorySize();
-        long freeSwapSize = os.getFreeSwapSpaceSize();
-        long commitedVirtualMemorySize = os.getCommittedVirtualMemorySize();
+        // Calcoliamo i valori in Megabyte
+        long totalMb = os.getTotalMemorySize() / 1048576;
+        long freeMb = os.getFreeMemorySize() / 1048576;
+        long usedMb = totalMb - freeMb;
+        long freeSwapMb = os.getFreeSwapSpaceSize() / 1048576;
+        long committedMb = os.getCommittedVirtualMemorySize() / 1048576;
 
-        embed.setTitle("Bot Stats");
-        embed.addField("Physical Memory Size", String.valueOf((physicalMemorySize / (1024 * 1024))), true);
-        embed.addField("Free Physical Memory", String.valueOf((freePhysicalMemory / (1024 * 1024))), true);
-        embed.addField("Free Swap Size", String.valueOf((freeSwapSize / (1024 * 1024))), true);
-        embed.addField("Commited Virtual Memory Size", String.valueOf((commitedVirtualMemorySize / (1024 * 1024))),
-                true);
+        // Calcoliamo la percentuale di utilizzo della RAM
+        int memoryPercentage = (int) ((usedMb * 100) / totalMb);
 
-        event.getChannel().sendMessageEmbeds(embed.build()).queue();
+        EmbedBuilder embed = new EmbedBuilder()
+                .setColor(0x006400)
+                .setAuthor("System Performance", null, event.getJDA().getSelfUser().getEffectiveAvatarUrl())
+                .setTitle("📊 Statistiche del Server")
+                .setDescription("Stato attuale delle risorse di sistema allocate per il bot.")
+
+                // Campo 1: RAM Totale e Usata con percentuale
+                .addField("🖥️ Utilizzo RAM",
+                        String.format("**%d MB** / %d MB (`%d%%`)", usedMb, totalMb, memoryPercentage),
+                        false)
+
+                // Campo 2 e 3: Swap e Virtual Memory affiancati
+                .addField("⚙️ Swap Disponibile",
+                        String.format("**%d MB**", freeSwapMb),
+                        true)
+                .addField("🗂️ JVM Virtual Memory",
+                        String.format("**%d MB**", committedMb),
+                        true)
+
+                // Footer con chi ha richiesto le info e orario
+                .setFooter("Richiesto da " + event.getAuthor().getName(), event.getAuthor().getEffectiveAvatarUrl())
+                .setTimestamp(Instant.now());
+
+        Resmessage.send(event, embed);
     }
 
     @Override
