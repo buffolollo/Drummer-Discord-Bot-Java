@@ -24,11 +24,10 @@ public class Disconnect implements Command {
         }
 
         if (queue != null) {
-            queue.setAcceptingRequests(false);
+            // cancels the session and destroys the handler, which kills FFmpeg
+            queue.shutdown();
 
-            queue.getAudioHandler().destroy();
-
-            Queues.removeQueue(event.getGuild().getId());
+            Queues.removeQueue(event.getGuild().getId(), queue);
         }
 
         try {

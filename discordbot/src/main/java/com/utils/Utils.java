@@ -23,13 +23,19 @@ public class Utils {
         }
     }
 
+    /**
+     * Resolves the voice channel the command author is currently sitting in.
+     *
+     * @param message the triggering command
+     * @return the author's voice channel, or null if they are not connected
+     */
     @SuppressWarnings("null")
-    public static void createVoiceConnection(MessageReceivedEvent message) {
-        AudioManager audioManager = message.getGuild().getAudioManager();
+    public static AudioChannel resolveVoiceChannel(MessageReceivedEvent message) {
+        if (message.getMember() == null || message.getMember().getVoiceState() == null) {
+            return null;
+        }
 
-        AudioChannel channel = message.getMember().getVoiceState().getChannel();
-
-        audioManager.openAudioConnection(channel);
+        return message.getMember().getVoiceState().getChannel();
     }
 
     public static boolean checkQueue(MessageReceivedEvent message) {

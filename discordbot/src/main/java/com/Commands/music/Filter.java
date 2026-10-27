@@ -82,7 +82,13 @@ public class Filter implements Command {
         String selectedFilter = args[0].toLowerCase();
 
         if (selectedFilter.equals("off")) {
-            queue.getAudioHandler().setFilter(null);
+            if (queue.getPlayback() == null) {
+                event.getChannel().sendMessage("Nothing is playing right now!").queue();
+
+                return;
+            }
+
+            queue.getPlayback().setFilter(null);
             return;
         }
 
@@ -146,7 +152,14 @@ public class Filter implements Command {
         }
 
         filter.setPower(finalPower);
-        queue.getAudioHandler().setFilter(filter);
+
+        if (queue.getPlayback() == null) {
+            event.getChannel().sendMessage("Nothing is playing right now!").queue();
+
+            return;
+        }
+
+        queue.getPlayback().setFilter(filter);
     }
 
     @Override

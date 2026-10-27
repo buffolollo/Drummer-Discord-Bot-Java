@@ -3,6 +3,8 @@ package com.buffolollo;
 
 import club.minnced.discord.jdave.interop.JDaveSessionFactory;
 import com.Api.BotApi;
+import com.AudioClasses.Queues;
+import com.audio.AudioExecutors;
 import com.utils.Color;
 import com.utils.CommandHandler;
 import com.utils.EventHandler;
@@ -61,6 +63,34 @@ public class Bot {
 
         EventHandler.registerEvents(jda, "com.Events");
         CommandHandler.registerCommands("com.Commands");
+
+        // Kill every FFmpeg child and stop the audio pools when the JVM goes
+        // down. Without this, an abrupt stop leaves orphaned ffmpeg processes
+        // on the host holding the voice streams open.
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            logger.info("Shutting down audio pipeline");
+
+            try {
+                Queues.shutdownAll();
+            } catch (Exception e) {
+                logger.warn("Error stopping the queues", e);
+            }
+
+            AudioExecutors.shutdown();
+        }, "audio-shutdown"));
+
+        // Audio threads and FFmpeg processes must not outlive the JVM.
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            logger.info("Shutting down audio executors");
+
+            try {
+                Queues.shutdownAll();
+            } catch (Exception e) {
+                logger.warn("Error stopping queues on shutdown", e);
+            }
+
+            AudioExecutors.shutdown();
+        }, "audio-shutdown"));
 
         try {
             PublicIPFinder.getPublicIP(agrs);

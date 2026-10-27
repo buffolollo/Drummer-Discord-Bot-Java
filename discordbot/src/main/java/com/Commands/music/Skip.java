@@ -14,13 +14,15 @@ public class Skip implements Command {
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         Queue queue = Queues.getQueue(event.getGuild().getId());
 
-        if (queue == null) {
+        if (queue == null || queue.getPlayback() == null) {
             event.getChannel().sendMessage("No queue").queue();
-        } else {
-            queue.getAudioHandler().skipSong(false);
 
-            event.getChannel().sendMessage("Song skipped").queue();
+            return;
         }
+
+        queue.getPlayback().skip(false);
+
+        event.getChannel().sendMessage("Song skipped").queue();
     }
 
     @Override

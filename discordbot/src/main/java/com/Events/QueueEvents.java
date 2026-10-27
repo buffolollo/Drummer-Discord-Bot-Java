@@ -28,11 +28,12 @@ public class QueueEvents extends ListenerAdapter {
                             + " was disconnected manually, stopping the music!**")
                     .setColor(0x006400);
 
-            queue.getMessage().getChannel().sendMessageEmbeds(embed.build()).queue();
+            queue.getNotifier().sendEmbed(embed);
 
-            queue.getAudioHandler().destroy();
+            // the bot was moved/kicked out of voice: stop everything cleanly
+            queue.shutdown();
 
-            Queues.removeQueue(event.getGuild().getId());
+            Queues.removeQueue(event.getGuild().getId(), queue);
         } else if ((event.getOldValue() == null) && (event.getNewValue() != null)) {
             try {
                 event.getMember().deafen(true).queue();

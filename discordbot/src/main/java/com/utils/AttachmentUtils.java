@@ -1,11 +1,11 @@
 package com.utils;
 
 import com.AudioClasses.SongData;
+import com.audio.AudioExecutors;
+import com.audio.ProcessRunner;
 import java.io.File;
-import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 import org.apache.logging.log4j.LogManager;
@@ -36,50 +36,46 @@ public class AttachmentUtils {
         return pattern.matcher(query).matches();
     }
 
-    @SuppressWarnings("resource")
+    /**
+     * Probes an attachment/Jellyfin URL and builds its song metadata.
+     *
+     * <p>
+     * Runs on {@link com.audio.AudioExecutors}'s IO pool and every ffprobe call
+     * is bounded by {@link ProcessRunner}, so a hung probe cannot leak a child
+     * process or pin a thread.
+     *
+     * @param filePath the direct media URL
+     * @return future completed with the metadata, or null when probing fails
+     */
     public static CompletableFuture<SongData> createSongData(String filePath) {
-        String[] command = {
-                YAMLConfig.config.get("ffprobePath").toString(),
-                "-v", "error",
-                "-show_entries", "format=duration",
-                "-of", "default=noprint_wrappers=1:nokey=1",
-                filePath
-        };
-
-        return CompletableFuture.supplyAsync(() -> {
+        return AudioExecutors.supplyIo(() -> {
             try {
-                Process process = new ProcessBuilder(command).start();
-                // process.waitFor();
+                List<String> command = List.of(
+                        YAMLConfig.config.get("ffprobePath").toString(),
+                        "-v", "error",
+                        "-show_entries", "format=duration",
+                        "-of", "default=noprint_wrappers=1:nokey=1",
+                        filePath);
 
-                Scanner s = new Scanner(process.getInputStream()).useDelimiter("\\A");
+                String duration = ProcessRunner.output(command, ProcessRunner.DEFAULT_TIMEOUT_MS);
 
-                String duration = s.hasNext() ? s.next() : "";
-
-                s.close();
-
-                double d = Double.parseDouble(duration);
+                double d = Double.parseDouble(duration == null ? "" : duration.trim());
                 int durationInSeconds = (int) Math.round(d);
 
                 String fileUrl = filePath.split("\\?")[0];
                 String title = null;
+
                 if (isJellyfinUrl(filePath)) {
-                    String[] command1 = {
+                    List<String> titleCommand = List.of(
                             YAMLConfig.config.get("ffprobePath").toString(),
                             "-v", "error",
                             "-show_entries", "format_tags=title",
                             "-of", "default=noprint_wrappers=1:nokey=1",
-                            filePath
-                    };
+                            filePath);
 
-                    try {
-                        Process process1 = new ProcessBuilder(command1).start();
-                        Scanner scanner = new Scanner(process1.getInputStream()).useDelimiter("\\A");
-                        title = scanner.hasNext() ? scanner.next().trim() : "Unknown Title";
-                        scanner.close();
-                    } catch (IOException e) {
-                        logger.error("Error processing Jellyfin URL: " + filePath, e);
-                    }
+                    String probed = ProcessRunner.firstLine(titleCommand, ProcessRunner.DEFAULT_TIMEOUT_MS);
 
+                    title = probed == null || probed.isBlank() ? "Unknown Title" : probed;
                 } else {
                     title = new File(fileUrl).getName();
                 }
@@ -101,13 +97,16 @@ public class AttachmentUtils {
                         filePath);
 
                 return songData;
-            } catch (IOException e) {
-                e.printStackTrace();
+            } catch (NumberFormatException e) {
+                logger.error("ffprobe returned no usable duration for " + filePath, e);
+
+                return null;
+            } catch (Exception e) {
+                logger.error("Error building song data for " + filePath, e);
 
                 return null;
             }
         });
-
     }
 
 }

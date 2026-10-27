@@ -19,6 +19,7 @@ import redis.clients.jedis.Jedis;
 import org.apache.hc.core5.http.ParseException;
 
 import se.michaelthelin.spotify.SpotifyApi;
+import se.michaelthelin.spotify.SpotifyHttpManager;
 import se.michaelthelin.spotify.exceptions.SpotifyWebApiException;
 import se.michaelthelin.spotify.exceptions.detailed.UnauthorizedException;
 import se.michaelthelin.spotify.model_objects.IPlaylistItem;
@@ -36,10 +37,25 @@ public class SpotifyUtils {
     private static final String CLIENT_SECRET = "8dd68505be6a4cab9bb8bd2de21d9aac";
     private static SpotifyApi spotifyApi;
 
+    /**
+     * Socket/connect timeout for the Spotify API. Without these the Apache
+     * client waits indefinitely and a stalled Spotify response pins the calling
+     * thread for the lifetime of the bot.
+     */
+    private static final int CONNECT_TIMEOUT_MS = 5_000;
+    private static final int SOCKET_TIMEOUT_MS = 10_000;
+
     static {
+        SpotifyHttpManager httpManager = new SpotifyHttpManager.Builder()
+                .setConnectTimeout(CONNECT_TIMEOUT_MS)
+                .setSocketTimeout(SOCKET_TIMEOUT_MS)
+                .setConnectionRequestTimeout(CONNECT_TIMEOUT_MS)
+                .build();
+
         spotifyApi = new SpotifyApi.Builder()
                 .setClientId(CLIENT_ID)
                 .setClientSecret(CLIENT_SECRET)
+                .setHttpManager(httpManager)
                 .build();
         refreshAccessToken();
     }
