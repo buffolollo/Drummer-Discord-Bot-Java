@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import com.AudioClasses.Queues;
 import com.utils.Command;
 import com.utils.CommandHandler;
+import com.utils.Utils;
 import com.utils.YAMLConfig;
 
 public class CommandListener extends ListenerAdapter {
@@ -39,6 +40,10 @@ public class CommandListener extends ListenerAdapter {
 
                 Command command = CommandHandler.getCommand(commandName);
 
+                if (event.getMember() == null) {
+                    return;
+                }
+
                 if (command == null) {
                     return;
                 }
@@ -55,7 +60,7 @@ public class CommandListener extends ListenerAdapter {
                 }
 
                 if (command.needVoice()) {
-                    if (event.getMember().getVoiceState().getChannel() == null) {
+                    if (Utils.resolveVoiceChannel(event) == null) {
                         event.getChannel().sendMessage("**You must be in a voice channel to use this command :x:**")
                                 .queue();
 

@@ -45,7 +45,12 @@ public class Seek implements Command {
             return;
         }
 
-        queue.getAudioHandler().seek(seek);
+        if (queue.getPlayback() == null) {
+            event.getChannel().sendMessage("Nothing is playing right now!").queue();
+            return;
+        }
+
+        queue.getPlayback().seek(seek);
     }
 
     @Override

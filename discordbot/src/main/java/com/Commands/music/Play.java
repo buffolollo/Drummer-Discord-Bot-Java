@@ -7,11 +7,9 @@ import com.functions.Search;
 
 import com.github.kiulian.downloader.YoutubeDownloader;
 import com.utils.Command;
-import com.utils.Utils;
 import java.util.Arrays;
 import java.util.List;
 import net.dv8tion.jda.api.JDA;
-import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 
 public class Play implements Command {
@@ -43,23 +41,14 @@ public class Play implements Command {
             return;
         }
 
-        Member bot = event.getGuild().getMemberById(client.getSelfUser().getId());
-
         String guildId = event.getGuild().getId();
-        Queue queue = Queues.getQueue(guildId);
 
-        if (queue == null) {
-            queue = new Queue(guildId, event);
-            Queues.addQueue(guildId, queue);
-        }
+        // atomic get-or-create: two concurrent !play must not build two queues
+        Queue queue = Queues.getOrCreate(guildId, id -> new Queue(id, event));
 
         queue.setAcceptingRequests(true);
 
-        if (bot.getVoiceState().getChannel() == null) {
-            Utils.createVoiceConnection(event);
-            Resmessage.send(event, "**👍 Joined** `" + event.getMember().getVoiceState().getChannel().getName() + "`");
-        }
-
+        // returns immediately: the lookup runs on the IO pool
         String query = String.join(" ", args);
         Search.search(query, client, event);
     }

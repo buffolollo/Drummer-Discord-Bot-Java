@@ -30,12 +30,12 @@ public class QueueHandler {
         Song song = new Song(songData, message);
         queue.addSong(song);
 
-        if (queue.getSongs().size() == 1 && queue.getAudioHandler() == null) {
+        // never block the gateway thread on yt-dlp: playStream dispatches it
+        if (queue.size() == 1 && !queue.hasAudioHandler()) {
             PlayStream.playStream(client, queue, message);
-        } else {
-            if (!playlist) {
-                sendEmbedSong(song, message, queue.getSongs().size() - 1);
-            }
+        } else if (!playlist) {
+            // position is 1-based and snapshotted after the append
+            sendEmbedSong(song, message, queue.size());
         }
     }
 

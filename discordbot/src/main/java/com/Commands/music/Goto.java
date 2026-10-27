@@ -27,13 +27,20 @@ public class Goto implements Command {
 
         Queue queue = Queues.getQueue(event.getGuild().getId());
 
-        if (index < 1 || index > queue.getSongs().size()) {
+        if (queue == null || queue.getPlayback() == null) {
+            event.getChannel().sendMessage("No queue").queue();
+
+            return;
+        }
+
+        // index 0 is the playing song, so valid jumps are 1..size-1
+        if (index < 1 || index >= queue.size()) {
             event.getChannel().sendMessage("Invalid number.").queue();
 
             return;
         }
 
-        queue.gotoSong(index);
+        queue.getPlayback().gotoIndex(index);
     }
 
     @Override

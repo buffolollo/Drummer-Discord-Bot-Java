@@ -1,8 +1,6 @@
 package com.utils;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,6 +14,7 @@ import redis.clients.jedis.Jedis;
 import redis.clients.jedis.exceptions.JedisException;
 import com.AudioClasses.BaseSongData;
 import com.AudioClasses.SongData;
+import com.audio.ProcessRunner;
 import com.github.kiulian.downloader.YoutubeDownloader;
 import com.github.kiulian.downloader.downloader.request.RequestSearchResult;
 import com.github.kiulian.downloader.model.search.SearchResultVideoDetails;
@@ -25,6 +24,7 @@ import com.github.kiulian.downloader.model.videos.formats.AudioFormat;
 import com.github.kiulian.downloader.model.videos.quality.AudioQuality;
 import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
 import com.google.api.client.googleapis.json.GoogleJsonResponseException;
+import com.google.api.client.http.HttpRequest;
 import com.google.api.client.json.jackson2.JacksonFactory;
 import com.google.api.services.youtube.YouTube;
 import com.google.api.services.youtube.model.SearchListResponse;
@@ -45,6 +45,10 @@ public class YoutubeUtils {
 
     private static final YoutubeDownloader downloader = new YoutubeDownloader();
 
+    /** HTTP timeouts for the YouTube Data API; the default client never gives up. */
+    private static final int CONNECT_TIMEOUT_MS = 5_000;
+    private static final int READ_TIMEOUT_MS = 10_000;
+
     public static SongData getSongDataByUrl(String url) {
         String videoId = Urls.extractVideoId(url);
 
@@ -59,32 +63,24 @@ public class YoutubeUtils {
             logger.error("Error reading cache for " + videoId, e);
         }
 
-        String[] command = new String[] {
+        List<String> command = List.of(
                 "./yt-dlp_linux",
                 "--no-playlist",
                 "-f", "251/140/bestaudio",
                 "--dump-json",
                 "-q",
                 "--no-warnings",
-                url
-        };
+                url);
 
         logger.info("Executing yt-dlp dump-json per ID: " + videoId);
 
         try {
-            ProcessBuilder processBuilder = new ProcessBuilder(command);
-            Process process = processBuilder.start();
+            // bounded: a stalled yt-dlp must never hang the calling thread
+            String jsonOutput = ProcessRunner.output(command, ProcessRunner.DEFAULT_TIMEOUT_MS);
 
-            StringBuilder jsonBuilder = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    jsonBuilder.append(line);
-                }
+            if (jsonOutput == null) {
+                jsonOutput = "";
             }
-
-            process.waitFor();
-            String jsonOutput = jsonBuilder.toString();
 
             if (jsonOutput.isEmpty()) {
                 logger.error("Nessun output json da yt-dlp per il video: " + videoId);
@@ -144,42 +140,40 @@ public class YoutubeUtils {
         }
     }
 
+    /**
+     * Mints a fresh direct stream URL for a YouTube video.
+     *
+     * <p>
+     * Bounded by {@link ProcessRunner#DEFAULT_TIMEOUT_MS}; the child is killed
+     * and reaped on timeout so a stuck yt-dlp cannot leak a process or block a
+     * playback thread.
+     *
+     * @param url the watch URL
+     * @return the direct audio URL, or null on failure
+     */
     public static String getStreamUrlByUrl(String url) {
-        try {
-            String[] command = new String[] {
-                    "./yt-dlp_linux",
-                    "--no-playlist",
-                    "-f", "251/140/bestaudio",
-                    "--print", "url",
-                    "-q",
-                    "--no-warnings",
-                    url
-            };
+        List<String> command = List.of(
+                "./yt-dlp_linux",
+                "--no-playlist",
+                "-f", "251/140/bestaudio",
+                "--print", "url",
+                "-q",
+                "--no-warnings",
+                url);
 
-            logger.info("Executing command: " + String.join(" ", command));
+        logger.info("Executing command: " + String.join(" ", command));
 
-            ProcessBuilder processBuilder = new ProcessBuilder(command);
-            Process process = processBuilder.start();
+        String streamUrl = ProcessRunner.firstLine(command, ProcessRunner.DEFAULT_TIMEOUT_MS);
 
-            String streamUrl = null;
+        if (streamUrl == null || streamUrl.isEmpty()) {
+            logger.error("Failed to extract stream URL via yt-dlp for " + url);
 
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                streamUrl = reader.readLine();
-            }
-
-            process.waitFor();
-
-            if (streamUrl != null && !streamUrl.isEmpty()) {
-                streamUrl = streamUrl.trim();
-                logger.info("Stream URL fetched successfully.");
-                return streamUrl;
-            }
-
-        } catch (Exception e) {
-            logger.error("Failed to extract stream URL via yt-dlp", e);
+            return null;
         }
 
-        return null;
+        logger.info("Stream URL fetched successfully.");
+
+        return streamUrl;
     }
 
     public static SongData getSongDataByVideoDetails(it.buffolollo.VideoDetails details) {
@@ -290,6 +284,12 @@ public class YoutubeUtils {
 
     public static List<BaseSongData> searchSongs(String query) {
         try {
+            // the service is created lazily in createService(); without it the
+            // Data API path would fail with an NPE instead of falling back
+            if (youtubeService == null) {
+                createService();
+            }
+
             YouTube.Search.List request = youtubeService.search()
                     .list("snippet")
                     .setQ(query)
@@ -297,10 +297,18 @@ public class YoutubeUtils {
                     .setType("video")
                     .setKey(API_KEY);
 
+            // bounded: without these the HTTP client waits forever.
+            // YouTube.Search.List has no timeout setters of its own, so the
+            // underlying HttpRequest returned by buildHttpRequest() is used.
+            HttpRequest httpRequest = request.buildHttpRequest();
+            httpRequest.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            httpRequest.setReadTimeout(READ_TIMEOUT_MS);
+
             SearchListResponse response = request.execute();
             List<SearchResult> results = response.getItems();
 
-            if (results.isEmpty()) {
+            // the API may legitimately return no "items" array
+            if (results == null || results.isEmpty()) {
                 return Collections.emptyList();
             }
 
@@ -338,6 +346,9 @@ public class YoutubeUtils {
             }
         } catch (IOException e) {
             logger.error("Network Error searching songs", e);
+        } catch (Exception e) {
+            // e.g. the lazy createService() failed: never break the !search command
+            logger.error("Failed to search songs for " + query, e);
         }
         return Collections.emptyList();
     }
