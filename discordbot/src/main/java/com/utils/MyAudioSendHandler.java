@@ -300,17 +300,44 @@ public class MyAudioSendHandler implements AudioSendHandler {
             // means null, i.e. silence. Do not report that as progress here,
             // otherwise the watchdog could never notice a buffer that stays
             // empty while the track is supposedly running.
-            return !buffer.isEmpty();
+            if (!buffer.isEmpty()) {
+                return true;
+            }
+
+            // The tail has been played out and FFmpeg already reported EOF.
+            //
+            // This is the *only* reliable place to finish the track: JDA calls
+            // provide20MsAudio() only while canProvide() returns true, so once
+            // the buffer drains JDA stops asking and the check inside
+            // provide20MsAudio() can never run. Leaving the transition there
+            // meant "playing, buffer empty, endOfStream set" forever: silence,
+            // no onTrackEnd(), so the queue never advanced and the bot sat in
+            // the channel doing nothing.
+            if (endOfStream.get()) {
+                handleEndOfStream();
+            }
+
+            return false;
         }
 
         // Hysteresis: only advertise audio once enough is buffered to survive a
         // hiccup, then keep going until the buffer really drains. Only the very
         // first start of a track waits - a restart continues mid-stream.
-        if (audible.get() || buffer.bufferedFrames() >= PRESTART_FRAMES) {
+        // A track that reached EOF before PRESTART_FRAMES were buffered (very
+        // short clip) must still play its remaining tail and end normally,
+        // otherwise it would never start and never advance.
+        if (audible.get() || buffer.bufferedFrames() >= PRESTART_FRAMES
+                || (endOfStream.get() && !buffer.isEmpty())) {
             started.set(true);
             lastProgressAt.set(System.currentTimeMillis());
 
             return !buffer.isEmpty();
+        }
+
+        // EOF with nothing ever buffered (FFmpeg produced no audio at all):
+        // report the end so the queue advances instead of hanging silent.
+        if (endOfStream.get()) {
+            handleEndOfStream();
         }
 
         return false;

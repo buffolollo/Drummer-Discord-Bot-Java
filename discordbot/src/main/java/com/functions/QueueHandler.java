@@ -41,7 +41,7 @@ public class QueueHandler {
 
     private static void sendEmbedSong(Song song, MessageReceivedEvent message, int positionInQueue) {
         EmbedBuilder embed = new EmbedBuilder()
-                .setFooter("Positioned " + positionInQueue + " in the queue")
+                .setFooter("Positioned " + (positionInQueue - 1) + " in the queue")
                 .setColor(0x006400)
                 .setAuthor("The song was added to the queue", "https://img.icons8.com/color/2x/cd--v3.gif")
                 .setThumbnail(song.getThumbnail())
