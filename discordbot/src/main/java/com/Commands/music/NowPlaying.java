@@ -23,13 +23,28 @@ public class NowPlaying implements Command {
         Member member = currentSong.getRequested();
 
         int durationInSeconds = currentSong.getDuration();
-        int playbackDuration = (queue.getAudioHandler().getPlayingTime() + queue.getAddTime());
+
+        // getPlayingTime() is already absolute: the handler adds the seek offset
+        // (baseOffsetMs) to the wall clock. Adding queue.getAddTime() on top
+        // counted that offset a second time, which is what produced impossible
+        // positions such as "06:42 / 04:27" after seeking.
+        int playbackDuration = Math.max(0, queue.getAudioHandler().getPlayingTime());
+
+        // Wall clock vs. real audio can overshoot by a frame or two (and by the
+        // whole track at EOF); never show a position past the end.
+        if (durationInSeconds > 0) {
+            playbackDuration = Math.min(playbackDuration, durationInSeconds);
+        }
 
         String durationFormatted = Utils.formatDuration(durationInSeconds);
         String playbackFormatted = Utils.formatDuration(playbackDuration);
 
         int progressBarLength = 20;
-        int progress = (int) ((double) playbackDuration / durationInSeconds * progressBarLength);
+        int progress = durationInSeconds > 0
+                ? (int) ((double) playbackDuration / durationInSeconds * progressBarLength)
+                : 0;
+        progress = Math.max(0, Math.min(progressBarLength, progress));
+
         StringBuilder progressBar = new StringBuilder();
         for (int i = 0; i < progressBarLength; i++) {
             if (i < progress) {

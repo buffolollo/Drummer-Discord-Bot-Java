@@ -27,21 +27,10 @@ public class Seek implements Command {
         int seek;
 
         try {
-            seek = Integer.parseInt(args[0]);
+            seek = parseTime(args[0]);
         } catch (NumberFormatException e) {
-            event.getChannel().sendMessage("Please provide a valid number!").queue();
-            return;
-        }
-
-        if (seek < 0) {
-            event.getChannel().sendMessage("Please provide a positive number!").queue();
-            return;
-        }
-
-        Song currentSong = queue.getCurrentSong();
-
-        if (currentSong.getDuration() < seek) {
-            event.getChannel().sendMessage("The song is not that long!").queue();
+            event.getChannel().sendMessage("Please provide a valid time, e.g. `90`, `1:30` or `1:02:15`!")
+                    .queue();
             return;
         }
 
@@ -50,7 +39,50 @@ public class Seek implements Command {
             return;
         }
 
+        Song currentSong = queue.getCurrentSong();
+
+        if (currentSong == null) {
+            event.getChannel().sendMessage("Nothing is playing right now!").queue();
+            return;
+        }
+
+        // Seeking to (or past) the end makes the track finish instantly; the
+        // handler clamps too, but rejecting here gives a useful message.
+        if (currentSong.getDuration() > 0 && seek >= currentSong.getDuration()) {
+            event.getChannel().sendMessage("The song is not that long!").queue();
+            return;
+        }
+
         queue.getPlayback().seek(seek);
+    }
+
+    /**
+     * Parses {@code ss}, {@code mm:ss} or {@code hh:mm:ss} into seconds.
+     *
+     * @param value the user supplied time
+     * @return the time in seconds
+     * @throws NumberFormatException if the value is not a valid time
+     */
+    private static int parseTime(String value) {
+        String[] parts = value.split(":");
+
+        if (parts.length > 3) {
+            throw new NumberFormatException("too many components");
+        }
+
+        int seconds = 0;
+
+        for (String part : parts) {
+            int component = Integer.parseInt(part);
+
+            if (component < 0) {
+                throw new NumberFormatException("negative component");
+            }
+
+            seconds = seconds * 60 + component;
+        }
+
+        return seconds;
     }
 
     @Override

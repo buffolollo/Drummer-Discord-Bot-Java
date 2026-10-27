@@ -46,7 +46,6 @@ public class Queue {
     private volatile boolean acceptingRequests = true;
     private volatile boolean paused;
     private volatile int volume = 100;
-    private volatile int addTime;
     private volatile AudioChannel audioChannel;
     private volatile MyAudioSendHandler audioHandler;
     private volatile PlaybackSession currentSession;
@@ -451,16 +450,8 @@ public class Queue {
     }
 
     /**
-     * @return the seek offset in seconds applied to the current track
+     * @return true while the player is paused
      */
-    public int getAddTime() {
-        return addTime;
-    }
-
-    public void addTime(int seconds) {
-        this.addTime = seconds;
-    }
-
     public boolean isPaused() {
         return paused;
     }
