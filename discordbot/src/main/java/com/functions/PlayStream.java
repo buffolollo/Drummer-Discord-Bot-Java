@@ -282,8 +282,6 @@ public class PlayStream implements SessionListener {
         try {
             Process process = spawn(streamUrl, (int) seekSeconds);
 
-            queue.addTime((int) seekSeconds);
-
             handler.attachStream(process);
             // startFfmpeg() re-arms the stall watchdog for this generation
             handler.startFfmpeg(process.getInputStream(), seekSeconds * 1000L);
@@ -337,8 +335,6 @@ public class PlayStream implements SessionListener {
         try {
             // The replacement position is absolute, so the offset accumulated by
             // earlier seeks is replaced instead of added to.
-            queue.addTime((int) seekSeconds);
-
             Process process = spawn(streamUrl, (int) seekSeconds);
 
             handler.attachStream(process);
@@ -631,11 +627,22 @@ public class PlayStream implements SessionListener {
         }
 
         try {
-            if (session.isCancelled() || queue.getCurrentSong() == null) {
+            Song playing = queue.getCurrentSong();
+
+            if (session.isCancelled() || playing == null) {
                 return;
             }
 
             long target = Math.max(0L, seconds);
+
+            // Seeking to or past the end makes FFmpeg exit at once (instant EOF)
+            // and, because the position clock is absolute, would leave an
+            // impossible position behind. Clamp to the last playable second.
+            int duration = playing.getDuration();
+
+            if (duration > 0) {
+                target = Math.min(target, duration - 1L);
+            }
 
             // Release the old FFmpeg but keep playing: beginRestart() invalidates
             // the pump and closes the old process, while the buffer keeps the
@@ -677,7 +684,7 @@ public class PlayStream implements SessionListener {
      * Restarts FFmpeg at the current position so a volume change takes effect.
      */
     public void restartWithCurrentTime() {
-        seek(handler.getPlayingTime() + queue.getAddTime());
+        seek(handler.getPlayingTime());
     }
 
     /**
@@ -688,7 +695,9 @@ public class PlayStream implements SessionListener {
     public void setFilter(Filter newFilter) {
         this.filter = newFilter;
 
-        seek(handler.getPlayingTime() + queue.getAddTime());
+        // getPlayingTime() is absolute: adding getAddTime() here made every
+        // volume/filter change jump forward by the seek offset.
+        seek(handler.getPlayingTime());
 
         notifier.send(newFilter != null
                 ? "✅ **Filter applied:** `" + newFilter.getName() + "`"

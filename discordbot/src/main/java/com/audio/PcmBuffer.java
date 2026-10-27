@@ -223,13 +223,26 @@ public final class PcmBuffer {
     /**
      * Stops all further hand-off and unblocks a producer waiting in
      * {@link #acquire()}. Idempotent.
+     *
+     * <p>
+     * Every queued payload is returned to the pool instead of being dropped.
+     * During steady playback the queue holds almost the whole pool, so calling
+     * {@code frames.clear()} here leaked those buffers permanently: a
+     * {@code !skip} closes the buffer and reopens it for the next track, and
+     * after one skip {@link #acquire()} had nothing left to hand out - the new
+     * track produced no audio at all while the watchdog saw no stall because
+     * playback had never become audible.
      */
     public void close() {
         closed = true;
 
-        // a blocked acquire() wakes up on timeout; clear the queue so the
-        // consumer cannot read stale audio from a dead track
-        frames.clear();
+        // Drain rather than clear: the consumer must not read stale audio from
+        // a dead track, but the payloads still belong to the pool.
+        Frame pending;
+
+        while ((pending = frames.poll()) != null) {
+            free.offer(pending.payload);
+        }
     }
 
     /**
@@ -242,13 +255,11 @@ public final class PcmBuffer {
      * first would publish nothing and stay silent.
      *
      * <p>
-     * Every payload still sitting in {@link #frames} is returned to the pool
-     * here. A closed buffer is never drained by the consumer again, so without
-     * this the pool leaks one buffer per frame that was queued when playback
-     * stopped; after {@link #capacity} such frames {@link #acquire()} blocks for
-     * good and the next track stays silent. The payload of the frame the audio
-     * thread may still be sending (kept in {@link #lastConsumed}) is left alone -
-     * it is recycled on that thread's next {@link #pollFrame()}.
+     * Any payload still sitting in {@link #frames} is returned to the pool here
+     * as a safety net ({@link #close()} already drains the queue, so normally
+     * there is nothing left). The payload of the frame the audio thread may
+     * still be sending (kept in {@link #lastConsumed}) is left alone - it is
+     * recycled on that thread's next {@link #pollFrame()}.
      */
     public void reopen() {
         Frame leftover;

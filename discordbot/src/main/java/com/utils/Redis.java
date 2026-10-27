@@ -80,9 +80,11 @@ public class Redis {
                     String json = jedis.get(key);
                     if (json != null) {
                         SongData songData = Utils.gson.fromJson(json, SongData.class);
-                        if (songData != null && !processedIds.contains(songData.getId())) {
+                        // Skip malformed entries and de-duplicate: the same track
+                        // is stored under both its search query and its video id,
+                        // so the raw key set contains duplicates.
+                        if (songData != null && processedIds.add(songData.dedupeKey())) {
                             cachedList.add(songData);
-                            processedIds.add(songData.getId());
                         }
                     }
                 }

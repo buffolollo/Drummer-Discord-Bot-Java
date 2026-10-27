@@ -145,6 +145,16 @@ public class MyAudioSendHandler implements AudioSendHandler {
     /** Cumulative seek offset, so position = offset + wall clock. */
     private final AtomicReference<Long> baseOffsetMs = new AtomicReference<>(0L);
 
+    /**
+     * Wall-clock instant playback was paused, 0 while it is running.
+     *
+     * <p>
+     * Without this the position clock kept counting during a pause, so
+     * {@code !nowplaying} (and any seek derived from the position) drifted
+     * forward by exactly the time spent paused.
+     */
+    private final AtomicReference<Long> pausedAt = new AtomicReference<>(0L);
+
     private volatile long playerGeneration = 0;
 
     public MyAudioSendHandler(String guildId, PlaybackSession session, SessionListener listener) {
@@ -437,8 +447,14 @@ public class MyAudioSendHandler implements AudioSendHandler {
         // correct for the restart case.
         started.set(continuous && audible.get());
         baseOffsetMs.set(seekOffsetMs);
-        trackStartedAt.set(System.currentTimeMillis());
-        lastProgressAt.set(System.currentTimeMillis());
+
+        long now = System.currentTimeMillis();
+
+        trackStartedAt.set(now);
+        // A start that happens while paused must not accumulate time: freeze
+        // the position clock at this instant until resume() shifts it.
+        pausedAt.set(paused.get() ? now : 0L);
+        lastProgressAt.set(now);
 
         // A pause that raced this start must not be undone by it (seek/filter
         // are rejected while paused, but a restart can still overlap a pause).
@@ -633,6 +649,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
     public void stop() {
         playing.set(false);
         paused.set(false);
+        pausedAt.set(0L);
         started.set(false);
         endOfStream.set(false);
 
@@ -705,11 +722,22 @@ public class MyAudioSendHandler implements AudioSendHandler {
     }
 
     public void pause() {
-        paused.set(true);
+        if (paused.compareAndSet(false, true)) {
+            pausedAt.set(System.currentTimeMillis());
+        }
     }
 
     public void resume() {
-        paused.set(false);
+        if (paused.compareAndSet(true, false)) {
+            long pausedSince = pausedAt.getAndSet(0L);
+
+            // Push the virtual track start forward by the pause duration so the
+            // wall-clock position resumes where it stopped.
+            if (pausedSince > 0L) {
+                trackStartedAt.updateAndGet(
+                        startedAt -> startedAt == 0L ? 0L : startedAt + (System.currentTimeMillis() - pausedSince));
+            }
+        }
     }
 
     public boolean isPlaying() {
@@ -746,9 +774,19 @@ public class MyAudioSendHandler implements AudioSendHandler {
             return (int) Math.ceil(baseOffsetMs.get() / 1000.0);
         }
 
-        long elapsed = System.currentTimeMillis() - startedAt;
+        // While paused the clock is frozen at the instant pause() was called.
+        long elapsed = Math.max(0L, positionClockNow() - startedAt);
 
         return (int) Math.ceil((baseOffsetMs.get() + elapsed) / 1000.0);
+    }
+
+    /**
+     * @return the wall clock to use for position maths: frozen while paused
+     */
+    private long positionClockNow() {
+        long pausedSince = pausedAt.get();
+
+        return pausedSince > 0L ? pausedSince : System.currentTimeMillis();
     }
 
     /**
@@ -881,8 +919,10 @@ public class MyAudioSendHandler implements AudioSendHandler {
         long startedAt = trackStartedAt.getAndSet(0L);
 
         if (startedAt != 0L) {
-            baseOffsetMs.set(baseOffsetMs.get() + (System.currentTimeMillis() - startedAt));
+            baseOffsetMs.set(baseOffsetMs.get() + Math.max(0L, positionClockNow() - startedAt));
         }
+
+        pausedAt.set(0L);
 
         listener.onTrackEnd(null);
     }

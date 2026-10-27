@@ -85,6 +85,26 @@ public class SongData {
         this.streamUrl = streamUrl;
     }
 
+    /**
+     * Stable identity used to detect duplicates in the Redis cache and in a
+     * queue. Prefers the video id, falls back to the URL and finally to
+     * title+duration so entries without an id (e.g. attachments) can still be
+     * compared.
+     *
+     * @return a non-null key identifying this track
+     */
+    public String dedupeKey() {
+        if (id != null && !id.isBlank()) {
+            return "id:" + id;
+        }
+
+        if (url != null && !url.isBlank()) {
+            return "url:" + url;
+        }
+
+        return "title:" + title + "|" + duration;
+    }
+
     public Map<String, Object> toMap() {
         return Map.of("title", title, "thumbnail", thumbnail, "id", id, "url", url, "channelName", channelName,
                 "streamUrl", streamUrl,
