@@ -73,4 +73,13 @@ public class CommandHandler {
     public static Map<String, Command> getCommands() {
         return commands;
     }
+
+    public static Map<String, Command> getCommandsUnique() {
+        Map<String, Command> mainCommands = new HashMap<>();
+        for (Command command : commands.values()) {
+            mainCommands.put(command.getName().toLowerCase(), command);
+        }
+        return mainCommands;
+    }
+    
 }
