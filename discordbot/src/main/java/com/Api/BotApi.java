@@ -2,13 +2,15 @@ package com.Api;
 
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
+import com.utils.Command;
+import com.utils.CommandHandler;
 import it.buffolollo.Api;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.util.Enumeration;
-
+import java.util.Map;
 import net.dv8tion.jda.api.JDA;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -59,7 +61,20 @@ public class BotApi {
         int port = 8086;
 
         try {
-            Api api = new Api(port);
+            Api api = new Api(port, true);
+
+            api.get("/drummer/data", (req, res) -> {
+                int servers = client.getGuilds().size();
+                long members = client.getGuilds().stream().mapToLong(guild -> guild.getMemberCount()).sum();
+                Map<String, Command> cmds = CommandHandler.getCommandsUnique();
+                int commands = cmds.size();
+
+                String jsonResponse = String.format(
+                        "{\"servers\": %d, \"members\": %d, \"commands\": %d}",
+                        servers, members, commands);
+
+                res.send(jsonResponse);
+            });
 
             api.get("/api", (req, res) -> {
                 res.send("Hello from the API!");
