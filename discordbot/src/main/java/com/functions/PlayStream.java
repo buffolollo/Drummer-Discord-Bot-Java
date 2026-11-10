@@ -695,9 +695,11 @@ public class PlayStream implements SessionListener {
     public void setFilter(Filter newFilter) {
         this.filter = newFilter;
 
-        // getPlayingTime() is absolute: adding getAddTime() here made every
-        // volume/filter change jump forward by the seek offset.
-        seek(handler.getPlayingTime() - 1);
+        // getPlayingTime() is absolute (seek offset + frames actually played),
+        // so no add-time correction is needed. The old "- 1" compensated for
+        // the wall-clock startup drift in the position; with frame-based timing
+        // it would rewind the track by a second on every filter toggle.
+        seek(handler.getPlayingTime());
 
         notifier.send(newFilter != null
                 ? "✅ **Filter applied:** `" + newFilter.getName() + "`"

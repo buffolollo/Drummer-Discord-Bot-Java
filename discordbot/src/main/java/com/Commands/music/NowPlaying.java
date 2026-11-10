@@ -25,13 +25,14 @@ public class NowPlaying implements Command {
         int durationInSeconds = currentSong.getDuration();
 
         // getPlayingTime() is already absolute: the handler adds the seek offset
-        // (baseOffsetMs) to the wall clock. Adding queue.getAddTime() on top
-        // counted that offset a second time, which is what produced impossible
-        // positions such as "06:42 / 04:27" after seeking.
+        // (baseOffsetMs) to the audio frames actually played. Adding
+        // queue.getAddTime() on top counted that offset a second time, which is
+        // what produced impossible positions such as "06:42 / 04:27" after
+        // seeking.
         int playbackDuration = Math.max(0, queue.getAudioHandler().getPlayingTime());
 
-        // Wall clock vs. real audio can overshoot by a frame or two (and by the
-        // whole track at EOF); never show a position past the end.
+        // Frame granularity can overshoot by a frame or two (and by the whole
+        // track at EOF); never show a position past the end.
         if (durationInSeconds > 0) {
             playbackDuration = Math.min(playbackDuration, durationInSeconds);
         }
