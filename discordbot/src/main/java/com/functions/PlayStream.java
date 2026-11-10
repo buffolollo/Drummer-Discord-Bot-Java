@@ -48,7 +48,7 @@ public class PlayStream implements SessionListener {
     private static final Logger LOGGER = LogManager.getLogger(PlayStream.class);
 
     /** Seconds to wait with an empty queue before leaving the voice channel. */
-    private static final int LEAVE_DELAY_SECONDS = 30;
+    private static final int LEAVE_DELAY_SECONDS = 60;
 
     /** How often a broken track is retried with a freshly minted URL. */
     private static final int MAX_STREAM_RETRIES = 2;
@@ -697,7 +697,7 @@ public class PlayStream implements SessionListener {
 
         // getPlayingTime() is absolute: adding getAddTime() here made every
         // volume/filter change jump forward by the seek offset.
-        seek(handler.getPlayingTime());
+        seek(handler.getPlayingTime() - 1);
 
         notifier.send(newFilter != null
                 ? "✅ **Filter applied:** `" + newFilter.getName() + "`"
