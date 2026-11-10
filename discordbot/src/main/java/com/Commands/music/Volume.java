@@ -40,7 +40,14 @@ public class Volume implements Command {
 
         queue.setVolume(volume);
 
-        event.getChannel().sendMessage("**Volume set to " + volume + ":white_check_mark:**").queue();
+        // The volume is baked into the FFmpeg filter chain when the process is
+        // spawned, so an already playing track must be restarted at the current
+        // position for the new value to be audible.
+        if (queue.getPlayback() != null) {
+            queue.getPlayback().restartWithCurrentTime();
+        }
+
+        event.getChannel().sendMessage("**Volume set to " + queue.getVolume() + ":white_check_mark:**").queue();
     }
 
     @Override

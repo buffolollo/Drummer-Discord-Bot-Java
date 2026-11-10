@@ -52,6 +52,9 @@ public class MyAudioSendHandler implements AudioSendHandler {
     public static final int CHANNELS = 2;
     public static final int FRAME_BYTES = 3840;
 
+    /** Duration of one PCM frame in milliseconds ({@link #FRAME_BYTES} @ 48 kHz). */
+    public static final int FRAME_MS = 20;
+
     private static final int BUFFER_FRAMES = PcmBuffer.DEFAULT_CAPACITY;
 
     /**
@@ -142,8 +145,26 @@ public class MyAudioSendHandler implements AudioSendHandler {
     /** Wall-clock start of the current track, for accurate position tracking. */
     private final AtomicReference<Long> trackStartedAt = new AtomicReference<>(0L);
 
-    /** Cumulative seek offset, so position = offset + wall clock. */
+    /**
+     * Audio position the current stream logically begins at, i.e. the seek
+     * offset. Playback time is this plus the audio actually consumed.
+     */
     private final AtomicReference<Long> baseOffsetMs = new AtomicReference<>(0L);
+
+    /**
+     * Frames actually handed to JDA since the current stream started.
+     *
+     * <p>
+     * Position is derived from <em>played</em> audio, not from the wall clock.
+     * The previous implementation counted from the moment FFmpeg was spawned,
+     * so the startup latency of a new track (and of every seek/volume/filter
+     * restart) was silently added to the position. On a slow stream start that
+     * is several seconds: {@code !filter}/{@code !seek}/{@code !volume} then
+     * resumed ahead of the time the user actually heard. Counting consumed
+     * frames also makes a paused player freeze naturally and removes the drift
+     * caused by buffering.
+     */
+    private final AtomicLong playedFrames = new AtomicLong(0L);
 
     /**
      * Wall-clock instant playback was paused, 0 while it is running.
@@ -368,6 +389,10 @@ public class MyAudioSendHandler implements AudioSendHandler {
             audible.set(true);
             lastProgressAt.set(System.currentTimeMillis());
 
+            // One frame = FRAME_MS of audio that is now on its way to Discord,
+            // which is exactly what the position clock has to follow.
+            playedFrames.incrementAndGet();
+
             return frame;
         }
 
@@ -447,12 +472,13 @@ public class MyAudioSendHandler implements AudioSendHandler {
         // correct for the restart case.
         started.set(continuous && audible.get());
         baseOffsetMs.set(seekOffsetMs);
+        playedFrames.set(0L);
 
         long now = System.currentTimeMillis();
 
         trackStartedAt.set(now);
-        // A start that happens while paused must not accumulate time: freeze
-        // the position clock at this instant until resume() shifts it.
+        // Keep the watchdog's idle baseline frozen while paused, so a restart
+        // that races a pause is not later mistaken for a stall.
         pausedAt.set(paused.get() ? now : 0L);
         lastProgressAt.set(now);
 
@@ -666,6 +692,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
         trackStartedAt.set(0L);
         baseOffsetMs.set(0L);
+        playedFrames.set(0L);
         lastProgressAt.set(0L);
     }
 
@@ -731,8 +758,11 @@ public class MyAudioSendHandler implements AudioSendHandler {
         if (paused.compareAndSet(true, false)) {
             long pausedSince = pausedAt.getAndSet(0L);
 
-            // Push the virtual track start forward by the pause duration so the
-            // wall-clock position resumes where it stopped.
+            // Position itself comes from played frames, so a pause freezes it
+            // automatically. Only the watchdog's idle baseline needs a nudge:
+            // the pause was not a lack of progress.
+            lastProgressAt.set(System.currentTimeMillis());
+
             if (pausedSince > 0L) {
                 trackStartedAt.updateAndGet(
                         startedAt -> startedAt == 0L ? 0L : startedAt + (System.currentTimeMillis() - pausedSince));
@@ -757,36 +787,30 @@ public class MyAudioSendHandler implements AudioSendHandler {
     }
 
     /**
-     * Current playback position in whole seconds, derived from the wall clock so
-     * dropped frames and buffering pauses do not make it drift.
+     * Current playback position in whole seconds.
      *
      * <p>
-     * After a track reaches EOF the clock is frozen, so this keeps returning the
-     * position where playback stopped instead of counting up forever.
+     * The position is the seek offset plus the audio that was actually handed
+     * to Discord ({@link #playedFrames}), <b>not</b> wall-clock time since
+     * FFmpeg was spawned. Wall clock counted the FFmpeg/stream startup latency
+     * of a new track as playback, so after a slow start {@code !filter},
+     * {@code !seek} and {@code !volume} resumed several seconds ahead of the
+     * audio the user was hearing. Frame counting also freezes while paused and
+     * ignores buffered-but-not-yet-played audio.
+     *
+     * <p>
+     * After a track reaches EOF the counter is frozen in
+     * {@link #handleEndOfStream()}, so this keeps returning the position where
+     * playback stopped instead of counting up forever.
      *
      * @return position in seconds, or 0 when nothing was ever played
      */
     public int getPlayingTime() {
-        long startedAt = trackStartedAt.get();
+        long playedMs = baseOffsetMs.get() + playedFrames.get() * FRAME_MS;
 
-        if (startedAt == 0L) {
-            // stopped/finished: report the frozen position
-            return (int) Math.ceil(baseOffsetMs.get() / 1000.0);
-        }
-
-        // While paused the clock is frozen at the instant pause() was called.
-        long elapsed = Math.max(0L, positionClockNow() - startedAt);
-
-        return (int) Math.ceil((baseOffsetMs.get() + elapsed) / 1000.0);
-    }
-
-    /**
-     * @return the wall clock to use for position maths: frozen while paused
-     */
-    private long positionClockNow() {
-        long pausedSince = pausedAt.get();
-
-        return pausedSince > 0L ? pausedSince : System.currentTimeMillis();
+        // Floor, not ceil: a restart seeks to this value, and rounding up would
+        // skip up to a second of audio the user had not heard yet.
+        return (int) (playedMs / 1000L);
     }
 
     /**
@@ -912,16 +936,13 @@ public class MyAudioSendHandler implements AudioSendHandler {
         playing.set(false);
         started.set(false);
 
-        // Freeze the position clock at the real elapsed time. Clearing it would
-        // lose the end position and leaving it running makes getPlayingTime()
-        // keep counting long after the track finished, which seek and filter
-        // would then use as a resume point.
-        long startedAt = trackStartedAt.getAndSet(0L);
-
-        if (startedAt != 0L) {
-            baseOffsetMs.set(baseOffsetMs.get() + Math.max(0L, positionClockNow() - startedAt));
-        }
-
+        // Freeze the position at the audio that really played. Clearing it
+        // would lose the end position; leaving the counter running makes
+        // getPlayingTime() keep counting long after the track finished, which
+        // seek and filter would then use as a resume point.
+        trackStartedAt.set(0L);
+        baseOffsetMs.set(baseOffsetMs.get() + playedFrames.get() * FRAME_MS);
+        playedFrames.set(0L);
         pausedAt.set(0L);
 
         listener.onTrackEnd(null);

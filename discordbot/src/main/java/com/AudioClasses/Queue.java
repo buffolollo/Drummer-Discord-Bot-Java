@@ -446,7 +446,7 @@ public class Queue {
      * @param volume 0..100
      */
     public void setVolume(int volume) {
-        this.volume = Math.max(0, Math.min(100, volume));
+        this.volume = volume;
     }
 
     /**
