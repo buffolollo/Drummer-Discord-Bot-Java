@@ -50,6 +50,14 @@ public class showRedisCache implements Command {
                 Resmessage.error(event, "Please enter a valid number!");
                 return;
             }
+
+            // --- riproduzione diretta se è stato chiesto un indice ---
+            if (requestedIndex >= 0) {
+                SongData selectedSong = cachedSongs.get(requestedIndex);
+                new Play().execute(client, event, new String[] { selectedSong.getUrl() });
+
+                return;
+            }
         }
 
         int totalPages = getTotalPages(cachedSongs.size());
@@ -69,22 +77,13 @@ public class showRedisCache implements Command {
         event.getChannel()
                 .sendMessageEmbeds(buildPageEmbed(cachedSongs, initialPage, totalPages))
                 .addComponents(ActionRow.of(first, prev, next, last, close))
-                .queue(message -> {
-                    if (totalPages > 1) {
-                        client.addEventListener(new CachePaginationListener(
-                                client,
-                                message.getIdLong(),
-                                event.getAuthor().getIdLong(),
-                                cachedSongs,
-                                initialPage));
-                    }
-                });
+                .queue(message -> client.addEventListener(new CachePaginationListener(
+                        client,
+                        message.getIdLong(),
+                        event.getAuthor().getIdLong(),
+                        cachedSongs,
+                        initialPage)));
 
-        // --- riproduzione diretta se è stato chiesto un indice ---
-        if (requestedIndex >= 0) {
-            SongData selectedSong = cachedSongs.get(requestedIndex);
-            new Play().execute(client, event, new String[] { selectedSong.getUrl() });
-        }
     }
 
     // ------------------------------------------------------------------ helpers
@@ -175,36 +174,35 @@ public class showRedisCache implements Command {
 
             switch (e.getComponentId().substring("cache:".length())) {
                 case "first" -> {
-                    if (currentPage > 0) {
-                        currentPage = 0;
-                        render(e);
-                    }
+                    currentPage = 0;
+                    render(e);
                 }
                 case "prev" -> {
-                    if (currentPage > 0) {
-                        currentPage--;
-                        render(e);
-                    }
+                    currentPage = Math.max(0, currentPage - 1);
+                    render(e);
                 }
                 case "next" -> {
-                    if (currentPage < totalPages - 1) {
-                        currentPage++;
-                        render(e);
-                    }
+                    currentPage = Math.min(totalPages - 1, currentPage + 1);
+                    render(e);
                 }
                 case "last" -> {
-                    if (currentPage < totalPages - 1) {
-                        currentPage = totalPages - 1;
-                        render(e);
-                    }
+                    currentPage = totalPages - 1;
+                    render(e);
                 }
                 case "close" -> {
-                    // CONFERMA L'INTERAZIONE per evitare il timeout di Discord
-                    e.deferEdit().queue();
-                    // Elimina il messaggio
-                    e.getMessage().delete().queue(null, err -> {
-                    });
+                    // Remove the listener first so no further clicks can race the deletion.
                     shutdown();
+                    // Acknowledge the interaction before deleting the message.
+                    e.deferEdit().queue(
+                            ignored -> e.getMessage().delete().queue(null, err -> {
+                            }),
+                            err -> e.getMessage().delete().queue(null, ignored -> {
+                            }));
+                }
+                default -> {
+                    // Unknown id, but still acknowledge so Discord does not show "interaction
+                    // failed".
+                    e.deferEdit().queue();
                 }
             }
         }

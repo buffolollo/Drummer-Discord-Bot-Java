@@ -6,6 +6,7 @@ import com.functions.Resmessage;
 import com.utils.Command;
 import com.utils.Filters;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -184,6 +185,6 @@ public class Filter implements Command {
 
     @Override
     public List<String> getAliases() {
-        return null;
+        return Arrays.asList("fil", "f");
     }
 }
