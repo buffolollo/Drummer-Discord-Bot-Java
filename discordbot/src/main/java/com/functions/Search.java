@@ -21,6 +21,7 @@ import com.utils.SpotifyUtils;
 import com.utils.SpotifyUtils.SpotifyUrlType;
 import com.utils.Urls;
 import com.utils.YoutubeUtils;
+import com.utils.SoundCloudUtils;
 import com.utils.AttachmentUtils;
 
 /**
@@ -91,6 +92,22 @@ public class Search {
         // ---------------------------------
         if (Urls.isYouTubeURL(query)) {
             SongData songData = YoutubeUtils.getSongDataByUrl(query);
+
+            if (songData == null) {
+                Resmessage.error(message, "No results found!");
+
+                return;
+            }
+
+            Resmessage.send(message, "**Found 🎧** `" + songData.getTitle() + "`");
+
+            QueueHandler.handle(client, message, songData);
+
+            // ---------------------------------
+            // SOUNDCLOUD URL
+            // ---------------------------------
+        } else if (Urls.isSoundCloudURL(query)) {
+            SongData songData = SoundCloudUtils.getSongDataByUrl(query);
 
             if (songData == null) {
                 Resmessage.error(message, "No results found!");
