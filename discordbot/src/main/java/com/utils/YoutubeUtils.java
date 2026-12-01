@@ -41,9 +41,17 @@ public class YoutubeUtils {
 
     private static final String APPLICATION_NAME = "discord youtube searcher";
     private static final JacksonFactory JSON_FACTORY = JacksonFactory.getDefaultInstance();
-    private static final String API_KEY = "REDACTED_YOUTUBE_API_KEY";
+    private static final String API_KEY = getEnvRequired("YOUTUBE_API_KEY");
 
     private static final YoutubeDownloader downloader = new YoutubeDownloader();
+
+    private static String getEnvRequired(String key) {
+        String value = System.getenv(key);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Required environment variable '" + key + "' is not set");
+        }
+        return value;
+    }
 
     /** HTTP timeouts for the YouTube Data API; the default client never gives up. */
     private static final int CONNECT_TIMEOUT_MS = 5_000;
