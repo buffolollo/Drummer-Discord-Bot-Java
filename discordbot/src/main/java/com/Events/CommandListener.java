@@ -12,8 +12,8 @@ import java.util.concurrent.Executors;
 import com.AudioClasses.Queues;
 import com.utils.Command;
 import com.utils.CommandHandler;
+import com.utils.Config;
 import com.utils.Utils;
-import com.utils.YAMLConfig;
 
 public class CommandListener extends ListenerAdapter {
     private final static ExecutorService executorService = Executors.newFixedThreadPool(20);
@@ -34,8 +34,8 @@ public class CommandListener extends ListenerAdapter {
 
             String message = event.getMessage().getContentRaw();
 
-            if (message.startsWith(YAMLConfig.config.get("prefix").toString())) {
-                String[] commandArgs = message.substring(1).split(" ");
+            if (message.startsWith(Config.BOT_PREFIX)) {
+                String[] commandArgs = message.substring(Config.BOT_PREFIX.length()).split(" ");
                 String commandName = commandArgs[0].toLowerCase();
 
                 Command command = CommandHandler.getCommand(commandName);
@@ -48,7 +48,7 @@ public class CommandListener extends ListenerAdapter {
                     return;
                 }
 
-                if (command.isID() && !event.getAuthor().getId().equals(YAMLConfig.config.get("id"))) {
+                if (command.isID() && !event.getAuthor().getId().equals(Config.BOT_OWNER_ID)) {
                     return;
                 }
 

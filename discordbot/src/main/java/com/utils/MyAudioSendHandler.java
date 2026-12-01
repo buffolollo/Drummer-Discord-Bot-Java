@@ -243,7 +243,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
     public static String[] buildCommand(String streamUrl, int seekSeconds, int volume, Filter filter) {
         List<String> command = new ArrayList<>();
 
-        command.add(YAMLConfig.config.get("ffmpegPath").toString());
+        command.add(Config.FFMPEG_PATH);
 
         if (seekSeconds > 0) {
             command.add("-ss");

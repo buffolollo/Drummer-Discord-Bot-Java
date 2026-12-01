@@ -23,11 +23,11 @@ public class Redis {
             }
 
             JedisPoolConfig poolConfig = new JedisPoolConfig();
-            poolConfig.setMaxTotal(20);
-            poolConfig.setMaxIdle(5);
+            poolConfig.setMaxTotal(Config.REDIS_MAX_TOTAL);
+            poolConfig.setMaxIdle(Config.REDIS_MAX_IDLE);
             poolConfig.setTestOnBorrow(true);
 
-            jedisPool = new JedisPool(poolConfig, "188.228.194.168", 6428, 2000, "RootRoot");
+            jedisPool = new JedisPool(poolConfig, Config.REDIS_HOST, Config.REDIS_PORT, Config.REDIS_TIMEOUT_MS, Config.REDIS_PASSWORD);
 
             try (Jedis testJedis = jedisPool.getResource()) {
                 String response = testJedis.ping();
@@ -95,4 +95,5 @@ public class Redis {
 
         return cachedList;
     }
-}
+
+    }

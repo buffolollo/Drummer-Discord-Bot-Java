@@ -2,7 +2,7 @@ package com.Commands.utils;
 
 import com.functions.Resmessage;
 import com.utils.Command;
-import com.utils.YAMLConfig;
+import com.utils.Config;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.Arrays;
@@ -18,7 +18,7 @@ public class CheckFFmpeg implements Command {
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         try {
-            ProcessBuilder pb = new ProcessBuilder(YAMLConfig.config.get("ffmpegPath").toString(), "-version");
+            ProcessBuilder pb = new ProcessBuilder(Config.FFMPEG_PATH, "-version");
             pb.redirectErrorStream(true);
             Process process = pb.start();
 

@@ -2,6 +2,7 @@ discordbot/target
 yt-dlp_linux
 old/
 .clinerules/
+.env
 
 # Logs
 logs/
