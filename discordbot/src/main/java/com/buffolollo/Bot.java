@@ -7,10 +7,10 @@ import com.AudioClasses.Queues;
 import com.audio.AudioExecutors;
 import com.utils.Color;
 import com.utils.CommandHandler;
+import com.utils.Config;
 import com.utils.EventHandler;
 import com.utils.PublicIPFinder;
 import com.utils.Redis;
-import com.utils.YAMLConfig;
 import com.utils.YoutubeUtils;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
@@ -29,15 +29,9 @@ public class Bot {
 
         logger.info("Starting bot");
 
-        try {
-            YAMLConfig.load();
-        } catch (Exception e) {
-            logger.error(Color.print("RED", "Error loading config: " + e.getMessage()));
+        Config.validate();
 
-            return;
-        }
-
-        JDA jda = JDABuilder.createDefault(YAMLConfig.config.get("token").toString())
+        JDA jda = JDABuilder.createDefault(Config.DISCORD_TOKEN)
                 .enableIntents(
                         GatewayIntent.GUILD_MEMBERS,
                         GatewayIntent.GUILD_MODERATION,

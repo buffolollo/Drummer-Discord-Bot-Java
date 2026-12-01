@@ -33,28 +33,18 @@ import se.michaelthelin.spotify.requests.data.playlists.GetPlaylistsItemsRequest
 public class SpotifyUtils {
     private static final Logger logger = LogManager.getLogger(SpotifyUtils.class);
 
-    private static final String CLIENT_ID = "5c306e71069d4ad7b72a2df69d057dd7";
-    private static final String CLIENT_SECRET = "8dd68505be6a4cab9bb8bd2de21d9aac";
     private static SpotifyApi spotifyApi;
-
-    /**
-     * Socket/connect timeout for the Spotify API. Without these the Apache
-     * client waits indefinitely and a stalled Spotify response pins the calling
-     * thread for the lifetime of the bot.
-     */
-    private static final int CONNECT_TIMEOUT_MS = 5_000;
-    private static final int SOCKET_TIMEOUT_MS = 10_000;
 
     static {
         SpotifyHttpManager httpManager = new SpotifyHttpManager.Builder()
-                .setConnectTimeout(CONNECT_TIMEOUT_MS)
-                .setSocketTimeout(SOCKET_TIMEOUT_MS)
-                .setConnectionRequestTimeout(CONNECT_TIMEOUT_MS)
+                .setConnectTimeout(Config.SPOTIFY_CONNECT_TIMEOUT_MS)
+                .setSocketTimeout(Config.SPOTIFY_SOCKET_TIMEOUT_MS)
+                .setConnectionRequestTimeout(Config.SPOTIFY_CONNECT_TIMEOUT_MS)
                 .build();
 
         spotifyApi = new SpotifyApi.Builder()
-                .setClientId(CLIENT_ID)
-                .setClientSecret(CLIENT_SECRET)
+                .setClientId(Config.SPOTIFY_CLIENT_ID)
+                .setClientSecret(Config.SPOTIFY_CLIENT_SECRET)
                 .setHttpManager(httpManager)
                 .build();
         refreshAccessToken();
@@ -280,7 +270,7 @@ public class SpotifyUtils {
                 return;
             }
 
-            int duration = Integer.parseInt(YAMLConfig.config.get("cacheDuration").toString());
+            int duration = (int) Config.CACHE_DURATION;
             currentJedis.setex(key, duration, Utils.gson.toJson(value));
 
         } catch (Exception e) {
