@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 public class Urls {
     // Regular expression to match a YouTube URL
-    private static final String YOUTUBE_URL_REGEX = "^(https?://)?(www\\.)?(youtube\\.com|youtu\\.?be)/.+$";
+    private static final String YOUTUBE_URL_REGEX = "^(https?://)?(www\\.|music\\.)?(youtube\\.com|youtu\\.?be)/.+$";
     // Compiling the regular expression pattern
     private static final Pattern YOUTUBE_URL_PATTERN = Pattern.compile(YOUTUBE_URL_REGEX, Pattern.CASE_INSENSITIVE);
     // Regular expression for SoundCloud
