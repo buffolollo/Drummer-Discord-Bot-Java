@@ -238,11 +238,4 @@ Managed in `discordbot/pom.xml`. Notable:
 
 ## 📄 License
 
-This project is private / unlicensed. All rights reserved by the author.
-
----
-
-## 👤 Author
-
-**Buffolollo** — Discord bot developer.  
-Built with ☕ Java 21, 🎵 JDA, and ❤️.
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
