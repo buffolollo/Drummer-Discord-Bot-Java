@@ -1,7 +1,16 @@
 {
   "java.configuration.updateBuildConfiguration": "disabled",
-  "java.completion.importOrder": ["#"],
+  "java.completion.importOrder": [
+    "#"
+  ],
   "java.compile.nullAnalysis.mode": "automatic",
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-25",
+      "path": "/usr/lib/jvm/jdk-25.0.5.0.3-oracle-x64",
+      "default": true
+    }
+  ],
   "launch": {
     "configurations": [
       {

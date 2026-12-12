@@ -5,7 +5,8 @@
       "name": "Bot",
       "request": "launch",
       "mainClass": "com.buffolollo.Bot",
-      "projectName": "discordbot",
+      "projectName": "com.buffolollo-discordbot",
+      "javaExec": "/usr/lib/jvm/jdk-25.0.5.0.3-oracle-x64/bin/java",
       "vmArgs": "-Djava.library.path=/opt/libdave -Ddave.debug=true --enable-native-access=ALL-UNNAMED",
       "envFile": "${workspaceFolder}/.env"
     }
