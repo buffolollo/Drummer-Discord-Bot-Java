@@ -3,6 +3,7 @@ package com.Events;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
@@ -60,7 +61,9 @@ public class CommandListener extends ListenerAdapter {
                 }
 
                 if (command.needVoice()) {
-                    if (Utils.resolveVoiceChannel(event) == null) {
+                    AudioChannel userChannel = Utils.resolveVoiceChannel(event);
+
+                    if (userChannel == null) {
                         event.getChannel().sendMessage("**You must be in a voice channel to use this command :x:**")
                                 .queue();
 
@@ -69,8 +72,8 @@ public class CommandListener extends ListenerAdapter {
 
                     Member bot = event.getGuild().getMemberById(client.getSelfUser().getId());
 
-                    if (bot.getVoiceState().getChannel() != null) {
-                        if (!bot.getVoiceState().getChannel().equals(event.getMember().getVoiceState().getChannel())) {
+                    if (bot != null && bot.getVoiceState().getChannel() != null) {
+                        if (!bot.getVoiceState().getChannel().equals(userChannel)) {
                             event.getChannel()
                                     .sendMessage(
                                             "**The bot is playing in another voice channel!**")
@@ -80,6 +83,16 @@ public class CommandListener extends ListenerAdapter {
                         }
                     }
 
+                    // Fail before searching/resolving anything: otherwise the
+                    // bot announces a track and only then discovers it cannot
+                    // join the channel, leaving a queue that never plays.
+                    if (!event.getGuild().getSelfMember()
+                            .hasPermission(userChannel, Permission.VOICE_CONNECT, Permission.VOICE_SPEAK)) {
+                        event.getChannel().sendMessage("**I don't have permission to join or speak in `"
+                                + userChannel.getName() + "` :x:**").queue();
+
+                        return;
+                    }
                 }
 
                 if (command.needQueue()) {

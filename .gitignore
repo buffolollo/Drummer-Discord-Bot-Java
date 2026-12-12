@@ -32,3 +32,7 @@ logs/
 hs_err_pid*
 replay_pid*
 .aider*
+
+# Node download server
+download-api/
+node_modules/

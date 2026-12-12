@@ -16,6 +16,9 @@ import com.utils.MyAudioSendHandler;
 import com.utils.Utils;
 import com.utils.YoutubeUtils;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.audio.hooks.ConnectionListener;
+import net.dv8tion.jda.api.audio.hooks.ConnectionStatus;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -52,6 +55,9 @@ public class PlayStream implements SessionListener {
 
     /** How often a broken track is retried with a freshly minted URL. */
     private static final int MAX_STREAM_RETRIES = 2;
+
+    /** How long the voice handshake may take before playback is abandoned. */
+    private static final long VOICE_CONNECT_TIMEOUT_MS = 15_000L;
 
     private final JDA jda;
     private final String guildId;
@@ -111,20 +117,31 @@ public class PlayStream implements SessionListener {
         }
 
         AudioManager audioManager = message.getGuild().getAudioManager();
+        AudioChannel channel = Utils.resolveVoiceChannel(message);
 
         if (!audioManager.isConnected()) {
-            AudioChannel channel = Utils.resolveVoiceChannel(message);
-
             if (channel == null) {
                 queue.getNotifier().send("⚠️ **You have to be in a voice channel first!**");
 
                 return null;
             }
 
-            queue.setAudioChannel(channel);
-            audioManager.openAudioConnection(channel);
+            // Do not claim "Joined" (or start FFmpeg) when the bot can never
+            // actually join: the old code announced the join before the voice
+            // handshake and started playback immediately, so a missing
+            // Connect/Speak permission left it "playing" forever, outside the
+            // channel, with the queue still alive.
+            if (!canConnectAndSpeak(channel)) {
+                LOGGER.warn("Missing voice permissions in guild {} for channel {}", queue.getGuildId(),
+                        channel.getId());
 
-            Resmessage.send(message, "**👍 Joined** `" + channel.getName() + "`");
+                queue.setAcceptingRequests(false);
+                queue.getNotifier().send("⚠️ **I don't have permission to join or speak in `"
+                        + channel.getName() + "`!**");
+                Queues.removeQueue(queue.getGuildId(), queue);
+
+                return null;
+            }
         }
 
         PlaybackSession session = queue.newSession();
@@ -143,9 +160,162 @@ public class PlayStream implements SessionListener {
 
         audioManager.setSendingHandler(stream.handler);
 
-        stream.start();
+        if (audioManager.isConnected()) {
+            stream.start();
+
+            return stream;
+        }
+
+        if (channel == null) {
+            // The bot lost its connection between the two checks and the
+            // author's channel is no longer resolvable.
+            stream.abortJoin("⚠️ **I couldn't join the voice channel.**");
+
+            return null;
+        }
+
+        queue.setAudioChannel(channel);
+        stream.connectAndStart(audioManager, channel);
 
         return stream;
+    }
+
+    /**
+     * @param channel target voice channel
+     * @return true if the bot may connect to and speak in it
+     */
+    private static boolean canConnectAndSpeak(AudioChannel channel) {
+        return channel.getGuild().getSelfMember()
+                .hasPermission(channel, Permission.VOICE_CONNECT, Permission.VOICE_SPEAK);
+    }
+
+    /**
+     * Opens the voice connection and only starts playback once JDA reports it as
+     * established.
+     *
+     * <p>
+     * Starting FFmpeg before {@link ConnectionStatus#CONNECTED} was the other
+     * half of the "bot says Playing but never entered the channel" bug: JDA
+     * never polls the send handler while disconnected, the buffer filled up and
+     * blocked, and the stall watchdog intentionally ignores that state because
+     * no audio was ever supposed to play yet. Waiting for the handshake (with a
+     * bounded timeout) makes that state impossible: either playback starts in
+     * the channel or it is torn down with a clear error.
+     *
+     * @param audioManager the guild audio manager
+     * @param channel      channel to connect to
+     */
+    private void connectAndStart(AudioManager audioManager, AudioChannel channel) {
+        AtomicBoolean settled = new AtomicBoolean(false);
+
+        ConnectionListener listener = new ConnectionListener() {
+            @Override
+            public void onStatusChange(ConnectionStatus status) {
+                // A newer !play or !disconnect owns the guild now: never touch
+                // its listener or connection from this stale attempt.
+                if (session.isCancelled()) {
+                    return;
+                }
+
+                if (status == ConnectionStatus.CONNECTED) {
+                    if (settled.compareAndSet(false, true)) {
+                        audioManager.setConnectionListener(null);
+                        notifier.send("**👍 Joined** `" + channel.getName() + "`");
+                        start();
+                    }
+                } else if (isConnectionFailure(status)) {
+                    if (settled.compareAndSet(false, true)) {
+                        audioManager.setConnectionListener(null);
+                        audioManager.closeAudioConnection();
+                        abortJoin("⚠️ **I couldn't join `" + channel.getName() + "`** (`" + status + "`).");
+                    }
+                }
+            }
+        };
+
+        audioManager.setConnectionListener(listener);
+
+        try {
+            audioManager.openAudioConnection(channel);
+        } catch (Exception e) {
+            LOGGER.error("Failed to open the voice connection in guild {}", guildId, e);
+
+            if (settled.compareAndSet(false, true)) {
+                audioManager.setConnectionListener(null);
+                abortJoin("⚠️ **I couldn't join the voice channel.**");
+            }
+
+            return;
+        }
+
+        // The handshake may complete before the listener sees the transition.
+        if (audioManager.isConnected() && settled.compareAndSet(false, true)) {
+            audioManager.setConnectionListener(null);
+            notifier.send("**👍 Joined** `" + channel.getName() + "`");
+            start();
+
+            return;
+        }
+
+        AudioExecutors.timer().schedule(() -> {
+            // Do not tear down a connection a newer session has taken over.
+            if (session.isCancelled()) {
+                return;
+            }
+
+            if (settled.compareAndSet(false, true)) {
+                audioManager.setConnectionListener(null);
+                audioManager.closeAudioConnection();
+                abortJoin("⚠️ **I couldn't join `" + channel.getName() + "` in time.**");
+            }
+        }, VOICE_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * @param status connection status reported by JDA
+     * @return true for statuses that mean the connection attempt is over and
+     *         cannot recover on its own
+     */
+    private static boolean isConnectionFailure(ConnectionStatus status) {
+        switch (status) {
+            case DISCONNECTED_LOST_PERMISSION:
+            case DISCONNECTED_CHANNEL_DELETED:
+            case DISCONNECTED_REMOVED_FROM_GUILD:
+            case DISCONNECTED_KICKED_FROM_CHANNEL:
+            case DISCONNECTED_REMOVED_DURING_RECONNECT:
+            case DISCONNECTED_AUTHENTICATION_FAILURE:
+            case ERROR_LOST_CONNECTION:
+            case ERROR_CANNOT_RESUME:
+            case ERROR_WEBSOCKET_UNABLE_TO_CONNECT:
+            case ERROR_UNSUPPORTED_ENCRYPTION_MODES:
+            case ERROR_UDP_UNABLE_TO_CONNECT:
+            case ERROR_CONNECTION_TIMEOUT:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Tears down a playback that could not reach the voice channel: cancels the
+     * session (stops background playlist loading), releases FFmpeg and removes
+     * the half-started queue so it does not linger as "Playing" with no audio.
+     *
+     * @param message error shown to the user
+     */
+    private void abortJoin(String message) {
+        queue.setAcceptingRequests(false);
+        session.cancel();
+        handler.stop();
+
+        Guild guild = jda.getGuildById(guildId);
+
+        if (guild != null && guild.getAudioManager().getSendingHandler() == handler) {
+            guild.getAudioManager().setSendingHandler(null);
+        }
+
+        notifier.send(message);
+        Queues.removeQueue(guildId, queue);
     }
 
     /**
@@ -224,6 +394,12 @@ public class PlayStream implements SessionListener {
             retries.set(0);
             current = null;
 
+            // Stop only after winning the transition CAS. Stopping before it
+            // (as skip() and onTrackEnd() used to do) let the loser of a
+            // natural-EOF / !skip race kill the fresh FFmpeg the winner had
+            // just started, leaving the next track silent.
+            handler.stop();
+
             Song next = queue.removeFirstSong();
 
             if (next == null) {
@@ -283,10 +459,9 @@ public class PlayStream implements SessionListener {
             Process process = spawn(streamUrl, (int) seekSeconds);
 
             handler.attachStream(process);
-            // startFfmpeg() re-arms the stall watchdog for this generation
+            // startFfmpeg() re-arms the stall watchdog for this generation; it
+            // also announces the track once the first PCM frame is buffered
             handler.startFfmpeg(process.getInputStream(), seekSeconds * 1000L);
-
-            listenerTrackStart(song);
         } catch (IOException e) {
             LOGGER.error("Failed to start FFmpeg for {}", song.getTitle(), e);
             handleBrokenTrack(song);
@@ -352,19 +527,6 @@ public class PlayStream implements SessionListener {
         }
     }
 
-    /** Announces the track that just started, unless the session died. */
-    private void listenerTrackStart(Song song) {
-        if (session.isCancelled()) {
-            return;
-        }
-
-        try {
-            onTrackStart(song);
-        } catch (Exception e) {
-            LOGGER.warn("Track start callback failed for guild {}", guildId, e);
-        }
-    }
-
     /**
      * Starts an FFmpeg process producing raw PCM on stdout.
      *
@@ -400,7 +562,7 @@ public class PlayStream implements SessionListener {
     public void onTrackStart(Song song) {
         Song playing = current;
 
-        if (playing == null) {
+        if (playing == null || session.isCancelled()) {
             return;
         }
 
@@ -409,13 +571,33 @@ public class PlayStream implements SessionListener {
 
     @Override
     public void onTrackEnd(Song song) {
+        // Capture the stream this callback belongs to before leaving the audio
+        // thread: a !skip or a retry can start a new generation while the IO
+        // task below is still queued, and that newer stream must not be stopped
+        // or advanced by this stale callback.
+        long generation = handler.currentGeneration();
+        Song ended = current;
+
         // The buffered tail has been played out; advance off the audio thread.
         AudioExecutors.supplyIo(() -> {
-            if (session.isCancelled()) {
+            if (session.isCancelled() || handler.currentGeneration() != generation || ended == null) {
                 return null;
             }
 
-            handler.stop();
+            boolean producedAudio = handler.hasProducedAudio();
+
+            if (!producedAudio) {
+                // FFmpeg reached EOF without writing a single PCM frame: the
+                // direct URL was rejected (typically HTTP 403 on YouTube). That
+                // is not a finished track - retry it with a freshly minted URL
+                // instead of dropping it and reporting "No more songs".
+                LOGGER.warn("Stream for '{}' produced no audio in guild {}; retrying with a fresh URL",
+                        ended.getTitle(), guildId);
+
+                handleBrokenTrack(ended);
+
+                return null;
+            }
 
             advance(false);
 
@@ -471,8 +653,9 @@ public class PlayStream implements SessionListener {
 
         AudioExecutors.timer().schedule(
                 () -> AudioExecutors.supplyIo(() -> {
-                    // the queue was discarded while we waited: drop the retry
-                    if (session.isCancelled()) {
+                    // the queue was discarded or moved on while we waited:
+                    // drop the retry instead of restarting a different song
+                    if (session.isCancelled() || queue.getCurrentSong() != song) {
                         return null;
                     }
 
@@ -559,9 +742,9 @@ public class PlayStream implements SessionListener {
      * @param withError true when the skip is caused by a playback failure
      */
     public void skip(boolean withError) {
+        // advance() stops the handler once it wins the transition CAS, so a
+        // skip racing a natural EOF cannot kill the winner's new FFmpeg.
         AudioExecutors.supplyIo(() -> {
-            handler.stop();
-
             advance(withError);
 
             return null;

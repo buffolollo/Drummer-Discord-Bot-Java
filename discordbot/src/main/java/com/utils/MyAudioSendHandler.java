@@ -117,6 +117,27 @@ public class MyAudioSendHandler implements AudioSendHandler {
     private final AtomicBoolean audible = new AtomicBoolean(false);
 
     /**
+     * True once the current FFmpeg process published at least one PCM frame.
+     *
+     * <p>
+     * A stream URL can be rejected by YouTube (HTTP 403/410, expired signature,
+     * region block): FFmpeg then exits almost immediately without writing a
+     * single byte. Its stdout is still a perfectly valid EOF, so without this
+     * flag such a failure is indistinguishable from a track that played and
+     * ended: the queue advanced (or, with a single song, reported "No more
+     * songs") even though nothing was ever heard. Zero produced audio is the
+     * signal the orchestrator uses to retry the track with a fresh URL instead.
+     */
+    private final AtomicBoolean producedAudio = new AtomicBoolean(false);
+
+    /**
+     * Guards the "Playing ..." notification: it is sent by the pump when the
+     * first PCM frame is buffered, so a dead URL never announces a track that
+     * will never be heard.
+     */
+    private final AtomicBoolean announced = new AtomicBoolean(false);
+
+    /**
      * True while a seek/volume/filter restart is in flight.
      *
      * <p>
@@ -458,6 +479,8 @@ public class MyAudioSendHandler implements AudioSendHandler {
             // stop() closed the buffer; each new track needs an open one again
             buffer.reopen();
             audible.set(false);
+            producedAudio.set(false);
+            announced.set(false);
         }
 
         // opened before playing is set, so a pump start can never observe the
@@ -580,6 +603,16 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
                 if (!buffer.publish(frame, read)) {
                     return;
+                }
+
+                producedAudio.set(true);
+
+                // Announce only once real audio exists. startCurrent() used to
+                // do this immediately after spawning FFmpeg, so a URL that died
+                // on the first byte still produced a misleading "Playing ..."
+                // followed by an instant "No more songs in the queue!".
+                if (announced.compareAndSet(false, true)) {
+                    listener.onTrackStart(null);
                 }
 
                 lastProgressAt.set(System.currentTimeMillis());
@@ -772,6 +805,24 @@ public class MyAudioSendHandler implements AudioSendHandler {
 
     public boolean isPlaying() {
         return playing.get();
+    }
+
+    /**
+     * @return true if the current FFmpeg process already produced at least one
+     *         PCM frame; false means the stream ended without any audio and must
+     *         be treated as a broken URL rather than a finished track
+     */
+    public boolean hasProducedAudio() {
+        return producedAudio.get();
+    }
+
+    /**
+     * @return generation of the stream the handler is currently on; it changes
+     *         on every stop, restart and new FFmpeg start, so a delayed EOF
+     *         callback can detect that a newer track already took over
+     */
+    public long currentGeneration() {
+        return playerGeneration;
     }
 
     public boolean isPaused() {
