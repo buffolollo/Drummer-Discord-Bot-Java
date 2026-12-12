@@ -2,6 +2,7 @@ package com.Commands.music;
 
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
+import com.functions.PlayStream;
 import com.functions.Resmessage;
 import com.utils.Command;
 import com.utils.Filters;
@@ -19,12 +20,8 @@ public class Filter implements Command {
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         Queue queue = Queues.getQueue(event.getGuild().getId());
 
-        if (queue.isPaused()) {
-            event.getChannel().sendMessage("Please resume the player before seeking!").queue();
-
-            return;
-        }
-
+        // Read-only views (list, !filter current, !filter help) stay available
+        // while paused; only enabling/disabling a filter is blocked below.
         EmbedBuilder embed = new EmbedBuilder();
 
         Map<String, com.AudioClasses.Filter> filters = Filters.getFilters();
@@ -37,19 +34,34 @@ public class Filter implements Command {
             List<com.AudioClasses.Filter> sortedFilters = new ArrayList<>(filters.values());
             sortedFilters.sort(Comparator.comparing(com.AudioClasses.Filter::getName));
 
+            com.AudioClasses.Filter active = getActiveFilter(queue);
+
             StringBuilder parametricFilters = new StringBuilder();
             StringBuilder staticFilters = new StringBuilder();
 
             for (com.AudioClasses.Filter f : sortedFilters) {
                 String name = f.getName();
+                boolean isActive = f == active;
 
                 if (f.isNeedPower()) {
                     // Mostra il nome e il valore consigliato tra parentesi
                     parametricFilters.append("• `").append(name).append("` *(default: ").append(f.getPower())
-                            .append(")*\n");
+                            .append(")*");
+
+                    if (isActive) {
+                        parametricFilters.append(" ✅ **active (power: `").append(f.getPower()).append("`)**");
+                    }
+
+                    parametricFilters.append("\n");
                 } else {
                     // Mostra semplicemente il nome del preset
-                    staticFilters.append("`").append(name).append("`  ");
+                    staticFilters.append("`").append(name).append("`");
+
+                    if (isActive) {
+                        staticFilters.append(" ✅ **active**");
+                    }
+
+                    staticFilters.append("  ");
                 }
             }
 
@@ -57,8 +69,11 @@ public class Filter implements Command {
                     + "**⚙️ How to use:**\n"
                     + "> `!filter <name>` to enable a preset\n"
                     + "> `!filter <name> <value>` to adjust intensity\n"
+                    + "> `!filter current` to see the active filter and its power\n"
                     + "> `!filter help <name>` to get filter-specific help\n"
                     + "> `!filter off` to reset filters");
+
+            embed.addField("🎧 Currently Active", describeFilter(active), false);
 
             if (parametricFilters.length() > 0) {
                 embed.addField("🎚️ Adjustable Filters (Value Required)", parametricFilters.toString().trim(), false);
@@ -83,6 +98,12 @@ public class Filter implements Command {
         String selectedFilter = args[0].toLowerCase();
 
         if (selectedFilter.equals("off")) {
+            if (queue.isPaused()) {
+                event.getChannel().sendMessage("Please resume the player before changing filters!").queue();
+
+                return;
+            }
+
             if (queue.getPlayback() == null) {
                 event.getChannel().sendMessage("Nothing is playing right now!").queue();
 
@@ -90,6 +111,22 @@ public class Filter implements Command {
             }
 
             queue.getPlayback().setFilter(null);
+            return;
+        }
+
+        if (selectedFilter.equals("current") || selectedFilter.equals("status")) {
+            com.AudioClasses.Filter active = getActiveFilter(queue);
+
+            if (active == null) {
+                event.getChannel().sendMessage("🎛️ **Current filter:** none — no filter is active.").queue();
+            } else if (active.isNeedPower()) {
+                event.getChannel().sendMessage("🎛️ **Current filter:** `" + active.getName() + "` (power: `"
+                        + active.getPower() + "`)").queue();
+            } else {
+                event.getChannel().sendMessage(
+                        "🎛️ **Current filter:** `" + active.getName() + "` (static preset, no power value)").queue();
+            }
+
             return;
         }
 
@@ -103,10 +140,21 @@ public class Filter implements Command {
             }
 
             com.AudioClasses.Filter filter = filters.get(selectedFilterHelp);
+            com.AudioClasses.Filter active = getActiveFilter(queue);
             EmbedBuilder helpEmbed = new EmbedBuilder()
                     .setTitle("🎛️ Filter Help: " + filter.getName())
                     .setColor(0x5865F2)
                     .setDescription(filter.getDescription());
+
+            if (filter == active) {
+                helpEmbed.addField("🎧 Currently Active",
+                        filter.isNeedPower()
+                                ? "✅ Yes — power: `" + filter.getPower() + "`"
+                                : "✅ Yes — static preset (no power value)",
+                        false);
+            } else {
+                helpEmbed.addField("🎧 Currently Active", "No — currently active: " + describeFilter(active), false);
+            }
 
             if (filter.isNeedPower()) {
                 helpEmbed.addField("⚙️ Usage", "`!filter " + filter.getName() + " <value>`", false);
@@ -122,6 +170,12 @@ public class Filter implements Command {
 
         if (!filters.containsKey(selectedFilter)) {
             event.getChannel().sendMessage("❌ Invalid filter! Use `!filter` to see the complete list.").queue();
+            return;
+        }
+
+        if (queue.isPaused()) {
+            event.getChannel().sendMessage("Please resume the player before changing filters!").queue();
+
             return;
         }
 
@@ -186,5 +240,35 @@ public class Filter implements Command {
     @Override
     public List<String> getAliases() {
         return Arrays.asList("fil", "f");
+    }
+
+    /**
+     * @param queue the guild queue
+     * @return the filter currently applied in this guild, or null if nothing is playing / no filter is active
+     */
+    private static com.AudioClasses.Filter getActiveFilter(Queue queue) {
+        if (queue == null) {
+            return null;
+        }
+
+        PlayStream playback = queue.getPlayback();
+
+        return playback != null ? playback.getFilter() : null;
+    }
+
+    /**
+     * @param active the currently active filter, may be null
+     * @return human-readable "name + power" (or "none") for embeds/messages
+     */
+    private static String describeFilter(com.AudioClasses.Filter active) {
+        if (active == null) {
+            return "**None** — no filter is currently active.";
+        }
+
+        if (active.isNeedPower()) {
+            return "**`" + active.getName() + "`** — power: `" + active.getPower() + "`";
+        }
+
+        return "**`" + active.getName() + "`** — static preset (no power value)";
     }
 }

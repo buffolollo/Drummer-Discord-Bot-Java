@@ -886,7 +886,15 @@ public class PlayStream implements SessionListener {
 
         notifier.send(newFilter != null
                 ? "✅ **Filter applied:** `" + newFilter.getName() + "`"
+                        + (newFilter.isNeedPower() ? " (power: `" + newFilter.getPower() + "`)" : "")
                 : "✅ **Filters removed!** Normal playback resumed.");
+    }
+
+    /**
+     * @return the filter currently applied to playback, or null if none is active
+     */
+    public Filter getFilter() {
+        return filter;
     }
 
     /**
