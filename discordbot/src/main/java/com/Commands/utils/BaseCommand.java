@@ -27,6 +27,13 @@ public class BaseCommand implements Command {
         return "basecommand";
     }
 
+    // Internal template command: keep it out of the public help listing,
+    // like createEmbed and Test.
+    @Override
+    public boolean isID() {
+        return true;
+    }
+
     @Override
     public String getDescription() {
         return "This is the base command";
