@@ -35,24 +35,51 @@ public final class FfmpegStream implements AutoCloseable {
     private final long generation;
 
     /**
+     * Producer feeding FFmpeg's stdin in pipe mode (yt-dlp downloading to
+     * stdout), or null when FFmpeg reads its input URL/file directly. Closed
+     * together with the FFmpeg process so no downloader outlives its track.
+     */
+    private final Process source;
+
+    /**
      * @param process    the running FFmpeg process
      * @param pcm        its stdout (raw PCM)
      * @param generation player generation this stream belongs to
      */
     public FfmpegStream(Process process, InputStream pcm, long generation) {
+        this(process, pcm, generation, null);
+    }
+
+    /**
+     * @param process    the running FFmpeg process
+     * @param pcm        its stdout (raw PCM)
+     * @param generation player generation this stream belongs to
+     * @param source     producer process feeding FFmpeg's stdin, or null in direct-input mode
+     */
+    public FfmpegStream(Process process, InputStream pcm, long generation, Process source) {
         this.process = process;
         this.pcm = pcm;
         this.generation = generation;
+        this.source = source;
 
         // Reap the process as soon as it exits, without blocking any pool
         // thread. On POSIX a child stays <defunct> until the parent collects
         // its status, so exitValue() must be called for the waitpid() to
         // happen; destroying a process that already exited does nothing.
+        reapOnExit(process, "FFmpeg");
+        reapOnExit(source, "Producer");
+    }
+
+    private void reapOnExit(Process process, String label) {
+        if (process == null) {
+            return;
+        }
+
         process.onExit().thenRunAsync(() -> {
             try {
-                LOGGER.debug("FFmpeg process {} exited with {}", process.pid(), process.exitValue());
+                LOGGER.debug("{} process {} exited with {}", label, process.pid(), process.exitValue());
             } catch (IllegalThreadStateException e) {
-                LOGGER.debug("FFmpeg process {} exit status unavailable", process.pid(), e);
+                LOGGER.debug("{} process {} exit status unavailable", label, process.pid(), e);
             }
         }, AudioExecutors.timer());
     }
@@ -92,7 +119,19 @@ public final class FfmpegStream implements AutoCloseable {
     public void close() {
         closePcm();
 
+        // Destroy the producer first in pipe mode: with its stdout gone the
+        // copy thread unblocks, and FFmpeg sees its stdin close either way.
+        destroy(source, "Producer");
+
         if (!process.isAlive()) {
+            return;
+        }
+
+        destroy(process, "FFmpeg");
+    }
+
+    private void destroy(Process process, String label) {
+        if (process == null || !process.isAlive()) {
             return;
         }
 
@@ -101,7 +140,7 @@ public final class FfmpegStream implements AutoCloseable {
         AudioExecutors.timer().schedule(() -> {
             if (process.isAlive()) {
                 process.destroyForcibly();
-                LOGGER.debug("FFmpeg process {} killed forcibly", process.pid());
+                LOGGER.debug("{} process {} killed forcibly", label, process.pid());
             }
         }, GRACEFUL_SHUTDOWN_MS, TimeUnit.MILLISECONDS);
     }

@@ -262,11 +262,30 @@ public class MyAudioSendHandler implements AudioSendHandler {
      * @return the full command line
      */
     public static String[] buildCommand(String streamUrl, int seekSeconds, int volume, Filter filter) {
+        return buildCommand(streamUrl, seekSeconds, volume, filter, false);
+    }
+
+    /**
+     * Same as {@link #buildCommand(String, int, int, Filter)}, with support for
+     * pipe input: when {@code pipeInput} is true, {@code input} is read from
+     * stdin ({@code pipe:0}, fed by a yt-dlp download) instead of an http(s)
+     * URL. A pipe cannot be seeked, so the seek is applied as an output seek
+     * after {@code -i} (FFmpeg decodes and drops audio up to the position)
+     * instead of the fast input seek used for URLs.
+     *
+     * @param input       direct media URL, or {@code pipe:0} in pipe mode
+     * @param seekSeconds resume position, 0 for the start
+     * @param volume      volume in percent (100 = original)
+     * @param filter      optional audio filter, may be null
+     * @param pipeInput   true when reading the media from stdin
+     * @return the full command line
+     */
+    public static String[] buildCommand(String input, int seekSeconds, int volume, Filter filter, boolean pipeInput) {
         List<String> command = new ArrayList<>();
 
         command.add(Config.FFMPEG_PATH);
 
-        if (seekSeconds > 0) {
+        if (!pipeInput && seekSeconds > 0) {
             command.add("-ss");
             command.add(String.valueOf(seekSeconds));
         }
@@ -277,7 +296,7 @@ public class MyAudioSendHandler implements AudioSendHandler {
         // command line with "Option reconnect not found", exits immediately and
         // produces no PCM at all - the buffer then stays empty and the stall
         // watchdog fires. The http options only make sense for http(s) URLs.
-        if (isHttpUrl(streamUrl)) {
+        if (!pipeInput && isHttpUrl(input)) {
             Collections.addAll(command,
                     "-reconnect", "1",
                     "-reconnect_streamed", "1",
@@ -288,10 +307,19 @@ public class MyAudioSendHandler implements AudioSendHandler {
         // HLS/DASH/live inputs it can mis-identify the container and emit
         // undecoded bytes into the PCM pipe, which is heard as bursty white
         // noise at the start of a track. Leave analysis at its default.
+        // -loglevel error (not 0/quiet): fatal errors such as an HTTP 403 from
+        // the stream server must reach stderr, where PlayStream drains and
+        // logs them; quiet mode would hide why a process died instantly.
         Collections.addAll(command,
-                "-i", streamUrl,
-                "-loglevel", "0",
+                "-i", input,
+                "-loglevel", "error",
                 "-vn");
+
+        if (pipeInput && seekSeconds > 0) {
+            // Output seek for the non-seekable pipe input (see above).
+            command.add("-ss");
+            command.add(String.valueOf(seekSeconds));
+        }
 
         StringBuilder filterChain = new StringBuilder("volume=").append(volume / 100.0);
 
@@ -878,9 +906,21 @@ public class MyAudioSendHandler implements AudioSendHandler {
      * @param process the newly started process, or null to release the current one
      */
     public void attachStream(Process process) {
+        attachStream(process, null);
+    }
+
+    /**
+     * Same as {@link #attachStream(Process)}, additionally registering the
+     * producer process (yt-dlp) that feeds FFmpeg's stdin in pipe mode, so it
+     * is destroyed together with FFmpeg when the stream is replaced or stopped.
+     *
+     * @param process the newly started FFmpeg process, or null to release the current one
+     * @param source  producer feeding FFmpeg's stdin, or null in direct-input mode
+     */
+    public void attachStream(Process process, Process source) {
         FfmpegStream next = (process == null)
                 ? null
-                : new FfmpegStream(process, process.getInputStream(), playerGeneration);
+                : new FfmpegStream(process, process.getInputStream(), playerGeneration, source);
         FfmpegStream previous = stream.getAndSet(next);
 
         if (previous != null) {

@@ -1,6 +1,8 @@
 package com.utils;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -71,20 +73,32 @@ public class YoutubeUtils {
             logger.error("Error reading cache for " + videoId, e);
         }
 
-        List<String> command = List.of(
-                "./yt-dlp_linux",
-                "--no-playlist",
-                "-f", "251/140/bestaudio",
-                "--dump-json",
-                "-q",
-                "--no-warnings",
-                url);
+        List<String> command = ytDlpCommand("251/140/bestaudio/best", "--dump-json", url);
 
         logger.info("Executing yt-dlp dump-json per ID: " + videoId);
 
         try {
-            // bounded: a stalled yt-dlp must never hang the calling thread
-            String jsonOutput = ProcessRunner.output(command, ProcessRunner.DEFAULT_TIMEOUT_MS);
+            // bounded: a stalled yt-dlp must never hang the calling thread.
+            // Extraction fails intermittently (HTTP 403/429, bot checks), so
+            // retry a few times before reporting "no results" to the user.
+            String jsonOutput = null;
+
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                jsonOutput = ProcessRunner.output(command, ProcessRunner.DEFAULT_TIMEOUT_MS);
+
+                if (jsonOutput != null && !jsonOutput.isBlank()) {
+                    break;
+                }
+
+                if (attempt < 3) {
+                    logger.warn("yt-dlp dump-json failed for " + videoId + " (attempt " + attempt
+                            + "/3), retrying...");
+
+                    if (!sleepBeforeRetry(attempt * 1_000L)) {
+                        return null;
+                    }
+                }
+            }
 
             if (jsonOutput == null) {
                 jsonOutput = "";
@@ -149,6 +163,198 @@ public class YoutubeUtils {
     }
 
     /**
+     * Builds a yt-dlp command with the options shared by every YouTube extraction.
+     *
+     * <p>
+     * Two environment-dependent switches, both verified locally against
+     * yt-dlp 2026.12.x:
+     * <ul>
+     * <li>{@code --js-runtimes node} whenever a {@code node} executable is on
+     *     PATH. Without a JS runtime yt-dlp can only use the visionos player
+     *     client, whose formats are SABR/PO-token URLs that googlevideo
+     *     answers with HTTP 403 to plain HTTP clients (and which intermittently
+     *     fail with "Sign in to confirm you're not a bot"). With Node it solves
+     *     the JS challenges and downloads the same videos fine. Deliberately
+     *     no forced {@code player_client}: forcing android_vr makes
+     *     {@code -f 251/140/bestaudio} match nothing ("Requested format is not
+     *     available") and breaks every song.</li>
+     * <li>{@code --cookies <file>} when {@code YTDLP_COOKIES} points at an
+     *     existing Netscape cookies file, or a {@code cookies.txt} sits in the
+     *     working directory. An authenticated session is what YouTube's bot
+     *     check asks for; export one from a browser logged into YouTube.</li>
+     * </ul>
+     *
+     * @param format yt-dlp format selector passed with {@code -f}
+     * @param args   command-specific options and the target URL, appended last
+     * @return the full yt-dlp command
+     */
+    private static List<String> ytDlpCommand(String format, String... args) {
+        List<String> command = new ArrayList<>(List.of(
+                "./yt-dlp_linux",
+                "--no-playlist",
+                "-f", format));
+
+        if (findOnPath("node") || findOnPath("nodejs")) {
+            command.add("--js-runtimes");
+            command.add("node");
+        }
+
+        Collections.addAll(command, "-q", "--no-warnings");
+
+        String cookies = System.getenv("YTDLP_COOKIES");
+
+        if (cookies != null && !cookies.isBlank() && Files.exists(Path.of(cookies))) {
+            command.add("--cookies");
+            command.add(cookies);
+        } else if (Files.exists(Path.of("cookies.txt"))) {
+            command.add("--cookies");
+            command.add("./cookies.txt");
+        }
+
+        Collections.addAll(command, args);
+
+        return command;
+    }
+
+    /**
+     * @return true if an executable with the given name is on PATH
+     */
+    private static boolean findOnPath(String executable) {
+        String path = System.getenv("PATH");
+
+        if (path == null) {
+            return false;
+        }
+
+        for (String dir : path.split(java.io.File.pathSeparator)) {
+            if (!dir.isBlank() && Files.isExecutable(Path.of(dir, executable))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Builds a yt-dlp command that downloads the audio to stdout ({@code -o -})
+     * for piping straight into FFmpeg.
+     *
+     * <p>
+     * Piping avoids handing FFmpeg a minted googlevideo URL: those URLs
+     * intermittently need a PO token / SABR handshake that plain HTTP clients
+     * do not perform, so FFmpeg gets 403 Forbidden even though yt-dlp itself
+     * downloads the very same video fine (verified locally with
+     * yt-dlp 2026.12.12). When yt-dlp owns the download it handles its own
+     * retries, cookies and JS challenges itself, and FFmpeg only demuxes.
+     *
+     * <p>
+     * The format selector deliberately stops at {@code bestaudio} (no
+     * {@code /best} fallback): the muxed {@code best} format is usually MP4
+     * whose moov atom sits at the end of the file, which a non-seekable pipe
+     * cannot read. Audio-only WebM/M4A formats stream fine through a pipe.
+     *
+     * @param url the watch/page URL
+     * @return the full yt-dlp download-to-stdout command
+     */
+    public static List<String> ytDlpDownloadCommand(String url) {
+        return ytDlpCommand("251/140/bestaudio", "-o", "-", url);
+    }
+
+    /**
+     * Rewrites the Redis cache entries for a song with its current (fresh)
+     * stream URL. Only call this once the URL has proven playable (see
+     * {@code PlayStream.onTrackStart}); caching at fetch/search time used to
+     * leave dead 403 URLs in the cache for the next play of the same song.
+     * No-op without Redis or when the URL has no usable expiry.
+     *
+     * @param song song carrying the proven stream URL (its query and id are the cache keys)
+     */
+    public static void updateCachedStreamUrl(SongData song) {
+        if (song == null || !Redis.connected || song.getStreamUrl() == null || song.getStreamUrl().isBlank()) {
+            return;
+        }
+
+        long expireSeconds = getExpireSeconds(song.getStreamUrl());
+
+        if (expireSeconds <= 0) {
+            return;
+        }
+
+        SongData copy = new SongData(song.getTitle(), song.getThumbnail(), song.getId(), song.getUrl(),
+                song.getChannelName(), song.getStreamUrl(), song.getDuration(), song.getViews(), song.getType(),
+                song.getQuery());
+
+        try (Jedis currentJedis = Redis.getJedis()) {
+            if (currentJedis == null) {
+                return;
+            }
+
+            String json = Utils.gson.toJson(copy);
+
+            if (copy.getId() != null && !copy.getId().isBlank()) {
+                currentJedis.setex("youtube:" + copy.getId(), expireSeconds, json);
+            }
+
+            if (copy.getQuery() != null && !copy.getQuery().isBlank()) {
+                currentJedis.setex("youtube:" + copy.getQuery(), expireSeconds, json);
+            }
+        } catch (Exception e) {
+            logger.error("Error updating cached stream URL for " + song.getTitle(), e);
+        }
+    }
+
+    /**
+     * Deletes a song's Redis cache entries (by id and by query).
+     *
+     * <p>
+     * Called when playback gave up on a track after every retry, so the dead
+     * stream URL that search-time caching stored is not served again on the
+     * next play of the same song. Metadata is re-extracted next time instead.
+     *
+     * @param song the song whose cache entries should be removed
+     */
+    public static void evictCachedSong(SongData song) {
+        if (song == null || !Redis.connected) {
+            return;
+        }
+
+        try (Jedis currentJedis = Redis.getJedis()) {
+            if (currentJedis == null) {
+                return;
+            }
+
+            if (song.getId() != null && !song.getId().isBlank()) {
+                currentJedis.del("youtube:" + song.getId());
+            }
+
+            if (song.getQuery() != null && !song.getQuery().isBlank()) {
+                currentJedis.del("youtube:" + song.getQuery());
+            }
+        } catch (Exception e) {
+            logger.error("Error evicting cached song " + song.getTitle(), e);
+        }
+    }
+
+    /**
+     * Sleeps between yt-dlp extraction retries. Runs on the IO pool, never on
+     * a gateway/audio thread.
+     *
+     * @param ms delay in milliseconds
+     * @return false if interrupted (interrupt flag restored, caller should abort)
+     */
+    private static boolean sleepBeforeRetry(long ms) {
+        try {
+            Thread.sleep(ms);
+
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+
+            return false;
+        }
+    }
+
+    /**
      * Mints a fresh direct stream URL for a YouTube video.
      *
      * <p>
@@ -160,14 +366,7 @@ public class YoutubeUtils {
      * @return the direct audio URL, or null on failure
      */
     public static String getStreamUrlByUrl(String url) {
-        List<String> command = List.of(
-                "./yt-dlp_linux",
-                "--no-playlist",
-                "-f", "251/140/bestaudio",
-                "--print", "url",
-                "-q",
-                "--no-warnings",
-                url);
+        List<String> command = ytDlpCommand("251/140/bestaudio/best", "--print", "url", url);
 
         logger.info("Executing command: " + String.join(" ", command));
 

@@ -20,8 +20,11 @@ import org.apache.logging.log4j.Logger;
  * when the deadline passes.
  *
  * <p>
- * stdout is consumed on the calling thread; stderr is discarded so a verbose
- * tool can never fill its pipe and deadlock.
+ * stdout is consumed on the calling thread; stderr is drained on a short-lived
+ * daemon thread (bounded buffer, so a verbose tool can never fill its pipe and
+ * deadlock) and included in the failure log. Without it, an intermittent
+ * yt-dlp exit code 1 (HTTP 403/429, bot check, missing format, ...) is
+ * indistinguishable from any other failure.
  */
 public final class ProcessRunner {
     private static final Logger LOGGER = LogManager.getLogger(ProcessRunner.class);
@@ -79,9 +82,15 @@ public final class ProcessRunner {
 
         try {
             ProcessBuilder builder = new ProcessBuilder(command);
-            builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            // PIPE (not DISCARD, and not merged into stdout): the drain thread
+            // below consumes it so the child never blocks on a full pipe, and
+            // the text is kept for the failure log only.
+            builder.redirectError(ProcessBuilder.Redirect.PIPE);
 
             process = builder.start();
+
+            StringBuilder err = new StringBuilder();
+            Thread errThread = startStderrDrain(process, err);
 
             StringBuilder out = new StringBuilder();
 
@@ -99,16 +108,24 @@ public final class ProcessRunner {
             }
 
             if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
-                LOGGER.warn("Command timed out after {} ms: {}", timeoutMs, String.join(" ", command));
+                LOGGER.warn("Command timed out after {} ms: {} stderr: {}", timeoutMs, String.join(" ", command),
+                        stderrTail(errThread, err));
 
                 return null;
             }
 
+            String stderr = stderrTail(errThread, err);
+
             if (process.exitValue() != 0 && out.length() == 0) {
-                LOGGER.warn("Command failed with exit code {}: {}", process.exitValue(),
-                        String.join(" ", command));
+                LOGGER.warn("Command failed with exit code {}: {} stderr: {}", process.exitValue(),
+                        String.join(" ", command), stderr);
 
                 return null;
+            }
+
+            if (process.exitValue() != 0 && !stderr.isBlank()) {
+                LOGGER.debug("Command exited with {} but produced output: {} stderr: {}", process.exitValue(),
+                        String.join(" ", command), stderr);
             }
 
             return out.toString();
@@ -135,5 +152,69 @@ public final class ProcessRunner {
                 }
             }
         }
+    }
+
+    /**
+     * Starts a daemon thread draining the child's stderr into a bounded buffer,
+     * so the pipe can never fill up and block the child.
+     *
+     * @param process the just-started child
+     * @param err     buffer to fill (only the tail is kept)
+     * @return the drain thread
+     */
+    private static Thread startStderrDrain(Process process, StringBuilder err) {
+        Thread thread = new Thread(() -> {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
+                String line;
+
+                while ((line = reader.readLine()) != null) {
+                    synchronized (err) {
+                        err.append(line).append('\n');
+
+                        if (err.length() > 16_384) {
+                            err.delete(0, err.length() - 16_384);
+                        }
+                    }
+                }
+            } catch (IOException ignored) {
+                // pipe closed while the process dies: nothing more to collect
+            }
+        }, "process-stderr");
+
+        thread.setDaemon(true);
+        thread.start();
+
+        return thread;
+    }
+
+    /**
+     * Waits briefly for the drain thread to finish and returns the stderr tail
+     * as a single log line (whitespace collapsed, at most 500 characters).
+     *
+     * @param thread the drain thread returned by {@link #startStderrDrain}
+     * @param err    the bounded stderr buffer
+     * @return condensed stderr text, or {@code "(no stderr)"}
+     */
+    private static String stderrTail(Thread thread, StringBuilder err) {
+        try {
+            thread.join(500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
+        String text;
+
+        synchronized (err) {
+            text = err.toString();
+        }
+
+        text = text.replaceAll("\\s+", " ").trim();
+
+        if (text.isEmpty()) {
+            return "(no stderr)";
+        }
+
+        return text.length() > 500 ? "..." + text.substring(text.length() - 497) : text;
     }
 }

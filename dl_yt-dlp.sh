@@ -9,12 +9,15 @@ TARGET_DIR="." # Change this to your preferred installation directory
 echo "🔎 Finding the latest stable release of $REPO..."
 
 # Use GitHub API to get the latest stable release tag
-LATEST_TAG=$(curl -sL "https://api.github.com/repos/$REPO/releases/latest" | \
+LATEST_TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | \
   grep '"tag_name":' | \
+  head -n 1 | \
   sed -E 's/.*"([^"]+)".*/\1/')
 
-if [ -z "$LATEST_TAG" ]; then
-    echo "❌ Error: Could not determine the latest release tag."
+# yt-dlp tags look like 2026.12.12; anything else means the API response was
+# not the release we expected (rate limiting, error page, ...).
+if ! [[ "$LATEST_TAG" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$ ]]; then
+    echo "❌ Error: Could not determine the latest release tag (got '$LATEST_TAG')."
     exit 1
 fi
 
@@ -25,11 +28,15 @@ TARGET_PATH="$TARGET_DIR/$FILE_NAME"
 
 echo "⬇️ Downloading **$FILE_NAME** from $DOWNLOAD_URL..."
 
-# Download the file using curl
-if ! curl -L "$DOWNLOAD_URL" -o "$TARGET_PATH"; then
+# Download to a temp file first (with --fail, so an HTTP error page is
+# never saved over a working binary), then move it into place.
+if ! curl -fsSL "$DOWNLOAD_URL" -o "$TARGET_PATH.tmp"; then
     echo "❌ Error: Download failed for $FILE_NAME."
+    rm -f "$TARGET_PATH.tmp"
     exit 1
 fi
+
+mv "$TARGET_PATH.tmp" "$TARGET_PATH"
 
 echo "👍 Download complete. File saved to: **$TARGET_PATH**"
 
