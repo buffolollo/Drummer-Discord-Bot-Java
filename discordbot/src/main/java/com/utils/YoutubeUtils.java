@@ -283,6 +283,7 @@ public class YoutubeUtils {
         SongData copy = new SongData(song.getTitle(), song.getThumbnail(), song.getId(), song.getUrl(),
                 song.getChannelName(), song.getStreamUrl(), song.getDuration(), song.getViews(), song.getType(),
                 song.getQuery());
+        copy.setPipeOnly(song.isPipeOnly());
 
         try (Jedis currentJedis = Redis.getJedis()) {
             if (currentJedis == null) {
@@ -300,6 +301,50 @@ public class YoutubeUtils {
             }
         } catch (Exception e) {
             logger.error("Error updating cached stream URL for " + song.getTitle(), e);
+        }
+    }
+
+    /**
+     * Keeps a song's metadata in the Redis cache but marks it as pipe-only
+     * after its direct stream URL was rejected (typically HTTP 403 from
+     * googlevideo). The dead stream URL is cleared and the next play goes
+     * straight to the yt-dlp pipe instead of re-extracting metadata and trying
+     * the rejected direct URL again.
+     *
+     * @param song the song whose direct URL failed
+     */
+    public static void markCachedSongForPipe(SongData song) {
+        if (song == null || !Redis.connected) {
+            return;
+        }
+
+        long ttlSeconds = Config.CACHE_DURATION;
+
+        if (ttlSeconds <= 0) {
+            return;
+        }
+
+        SongData copy = new SongData(song.getTitle(), song.getThumbnail(), song.getId(), song.getUrl(),
+                song.getChannelName(), null, song.getDuration(), song.getViews(), song.getType(),
+                song.getQuery());
+        copy.setPipeOnly(true);
+
+        try (Jedis currentJedis = Redis.getJedis()) {
+            if (currentJedis == null) {
+                return;
+            }
+
+            String json = Utils.gson.toJson(copy);
+
+            if (copy.getId() != null && !copy.getId().isBlank()) {
+                currentJedis.setex("youtube:" + copy.getId(), ttlSeconds, json);
+            }
+
+            if (copy.getQuery() != null && !copy.getQuery().isBlank()) {
+                currentJedis.setex("youtube:" + copy.getQuery(), ttlSeconds, json);
+            }
+        } catch (Exception e) {
+            logger.error("Error marking cached song for pipe playback " + song.getTitle(), e);
         }
     }
 
@@ -384,6 +429,19 @@ public class YoutubeUtils {
     }
 
     public static SongData getSongDataByVideoDetails(it.buffolollo.VideoDetails details) {
+        return getSongDataByVideoDetails(details, null);
+    }
+
+    /**
+     * Same as {@link #getSongDataByVideoDetails(it.buffolollo.VideoDetails)},
+     * recording the search query that resolved the track so cache updates and
+     * evictions also target the {@code youtube:<query>} entry.
+     *
+     * @param details video metadata
+     * @param query   the original search query, or null to fall back to the URL
+     * @return the song metadata
+     */
+    private static SongData getSongDataByVideoDetails(it.buffolollo.VideoDetails details, String query) {
         String title = details.getTitle();
 
         String thumbnail = "";
@@ -401,7 +459,8 @@ public class YoutubeUtils {
 
         String streamUrl = getStreamUrlByUrl(url);
 
-        return new SongData(title, thumbnail, id, url, channelName, streamUrl, duration, views, type, url);
+        return new SongData(title, thumbnail, id, url, channelName, streamUrl, duration, views, type,
+                query != null && !query.isBlank() ? query : url);
     }
 
     public static String getURLStream(VideoInfo video) {
@@ -426,6 +485,10 @@ public class YoutubeUtils {
 
                 if (cachedSong != null) {
                     SongData cachedSongData = Utils.gson.fromJson(cachedSong, SongData.class);
+                    // Older cache entries stored the watch URL as query; keep
+                    // the current search key so cache updates/evictions also
+                    // reach youtube:<query>.
+                    cachedSongData.setQuery(query);
                     String cachedSongIpAddress = getIpAddress(cachedSongData.getStreamUrl());
                     String currentIpAddress = PublicIPFinder.ipAddress;
 
@@ -463,7 +526,7 @@ public class YoutubeUtils {
             it.buffolollo.VideoDetails result = searchResults.get(0);
             logger.info("Found song: " + result.getTitle() + " (" + result.getVideoID() + ")");
 
-            SongData videoInfo = getSongDataByVideoDetails(result);
+            SongData videoInfo = getSongDataByVideoDetails(result, query);
             long expireSeconds = getExpireSeconds(videoInfo.getStreamUrl());
 
             if (Redis.connected && expireSeconds > 0) {
@@ -616,6 +679,33 @@ public class YoutubeUtils {
 
     private static String getIpAddress(String streamUrl) {
         return getUrlParameter(streamUrl, "ip");
+    }
+
+    /**
+     * Checks whether a stream URL carries an {@code expire} query parameter
+     * that is already in the past. URLs without an expiry parameter (for
+     * example SoundCloud or local files) are treated as usable.
+     *
+     * @param streamUrl the stream URL to inspect
+     * @return true if the URL is missing or its signature has expired
+     */
+    public static boolean isStreamUrlExpired(String streamUrl) {
+        if (streamUrl == null || streamUrl.isBlank()) {
+            return true;
+        }
+
+        String expireStr = getUrlParameter(streamUrl, "expire");
+
+        if (expireStr == null) {
+            return false;
+        }
+
+        try {
+            long expireTimestamp = Long.parseLong(expireStr);
+            return expireTimestamp <= Instant.now().getEpochSecond();
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     public static long getExpireSeconds(String streamUrl) {

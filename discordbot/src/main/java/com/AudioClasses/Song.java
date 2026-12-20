@@ -11,6 +11,7 @@ public class Song extends SongData {
                 songData.getChannelName(), songData.getStreamUrl(),
                 songData.getDuration(), songData.getViews(), songData.getType(), songData.getQuery());
 
+        setPipeOnly(songData.isPipeOnly());
         this.member = message.getMember();
     }
 

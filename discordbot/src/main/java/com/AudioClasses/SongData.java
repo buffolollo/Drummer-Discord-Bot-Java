@@ -11,6 +11,13 @@ public class SongData {
     private SongType.Types type;
     private String query;
 
+    /**
+     * True when direct googlevideo playback was rejected and this track should
+     * be played through the yt-dlp pipe instead. Persisted in Redis with the
+     * cached metadata so repeated plays skip the failing direct attempt.
+     */
+    private boolean pipeOnly;
+
     public SongData(String title, String thumbnail, String id, String url, String channelName, String streamUrl,
             int duration,
             long views, Types type, String query) {
@@ -79,6 +86,18 @@ public class SongData {
 
     public String getQuery() {
         return query;
+    }
+
+    public void setQuery(String query) {
+        this.query = query;
+    }
+
+    public boolean isPipeOnly() {
+        return pipeOnly;
+    }
+
+    public void setPipeOnly(boolean pipeOnly) {
+        this.pipeOnly = pipeOnly;
     }
 
     public void setStreamUrl(String streamUrl) {

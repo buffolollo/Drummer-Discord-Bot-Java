@@ -82,6 +82,12 @@ public class PlayStream implements SessionListener {
     /** Active audio filter; applied to the next FFmpeg start. */
     private volatile Filter filter;
 
+    /**
+     * True when the current track's direct stream URL was rejected and playback
+     * must fall back to downloading through the yt-dlp pipe.
+     */
+    private volatile boolean pipeFallback;
+
     private PlayStream(JDA jda, Queue queue, PlaybackSession session, MessageReceivedEvent message) {
         this.jda = jda;
         this.guildId = queue.getGuildId();
@@ -364,6 +370,7 @@ public class PlayStream implements SessionListener {
         try {
             retries.set(0);
             current = null;
+            pipeFallback = false;
 
             if (queue.getCurrentSong() == null) {
                 finishQueue(false);
@@ -400,6 +407,7 @@ public class PlayStream implements SessionListener {
         try {
             retries.set(0);
             current = null;
+            pipeFallback = false;
 
             // Stop only after winning the transition CAS. Stopping before it
             // (as skip() and onTrackEnd() used to do) let the loser of a
@@ -450,25 +458,18 @@ public class PlayStream implements SessionListener {
         try {
             Pipeline pipeline;
 
-            if (isYtDlpPiped(song)) {
-                // yt-dlp downloads to stdout and FFmpeg reads the pipe: no
-                // minted googlevideo URL is handed over, so PO-token/SABR
-                // 403s that plain FFmpeg HTTP fetches hit cannot happen.
+            if (usePipeForCurrent(song)) {
+                // The direct URL failed earlier for this track: let yt-dlp own
+                // extraction and download and pipe the result into FFmpeg.
                 pipeline = spawnPipeline(song, (int) seekSeconds);
             } else {
-                String streamUrl = song.getStreamUrl();
+                String streamUrl = resolveDirectStreamUrl(song);
 
-                if (streamUrl == null || streamUrl.isBlank()) {
-                    streamUrl = YoutubeUtils.getStreamUrlByUrl(song.getUrl());
+                if (streamUrl == null) {
+                    LOGGER.error("No usable stream URL for {}", song.getTitle());
+                    handleBrokenTrack(song);
 
-                    if (streamUrl == null || streamUrl.isBlank()) {
-                        LOGGER.error("No usable stream URL for {}", song.getTitle());
-                        handleBrokenTrack(song);
-
-                        return;
-                    }
-
-                    song.setStreamUrl(streamUrl);
+                    return;
                 }
 
                 pipeline = new Pipeline(spawn(streamUrl, (int) seekSeconds), null);
@@ -513,22 +514,16 @@ public class PlayStream implements SessionListener {
             // earlier seeks is replaced instead of added to.
             Pipeline pipeline;
 
-            if (isYtDlpPiped(song)) {
+            if (usePipeForCurrent(song)) {
                 pipeline = spawnPipeline(song, (int) seekSeconds);
             } else {
-                String streamUrl = song.getStreamUrl();
+                String streamUrl = resolveDirectStreamUrl(song);
 
-                if (streamUrl == null || streamUrl.isBlank()) {
-                    streamUrl = YoutubeUtils.getStreamUrlByUrl(song.getUrl());
+                if (streamUrl == null) {
+                    LOGGER.error("No usable stream URL for {} while restarting", song.getTitle());
+                    handler.finishRestart();
 
-                    if (streamUrl == null || streamUrl.isBlank()) {
-                        LOGGER.error("No usable stream URL for {} while restarting", song.getTitle());
-                        handler.finishRestart();
-
-                        return false;
-                    }
-
-                    song.setStreamUrl(streamUrl);
+                    return false;
                 }
 
                 pipeline = new Pipeline(spawn(streamUrl, (int) seekSeconds), null);
@@ -590,14 +585,45 @@ public class PlayStream implements SessionListener {
     }
 
     /**
-     * @param song the song to play
-     * @return true for YouTube/SoundCloud page URLs, which are downloaded by
-     *         yt-dlp into FFmpeg's stdin instead of resolving a direct stream
-     *         URL for FFmpeg to fetch itself
+     * @param song the song to check
+     * @return true for YouTube/SoundCloud tracks, which can be downloaded
+     *         through yt-dlp when a direct stream URL is unavailable or rejected
      */
-    private static boolean isYtDlpPiped(Song song) {
+    private static boolean canUseYtDlpPipe(Song song) {
         return song != null && (song.getType() == SongType.Types.YOUTUBE
                 || song.getType() == SongType.Types.SOUNDCLOUD);
+    }
+
+    /**
+     * @param song the song being started
+     * @return true when this track already failed on its direct URL and must be
+     *         played through the yt-dlp pipe
+     */
+    private boolean usePipeForCurrent(Song song) {
+        return canUseYtDlpPipe(song) && (pipeFallback || song.isPipeOnly());
+    }
+
+    /**
+     * Returns a non-expired direct stream URL for the song, minting a fresh one
+     * only when the cached one is missing or expired.
+     *
+     * @param song the song to resolve
+     * @return the usable direct URL, or null if extraction failed
+     */
+    private static String resolveDirectStreamUrl(Song song) {
+        String streamUrl = song.getStreamUrl();
+
+        if (streamUrl == null || streamUrl.isBlank() || YoutubeUtils.isStreamUrlExpired(streamUrl)) {
+            streamUrl = YoutubeUtils.getStreamUrlByUrl(song.getUrl());
+
+            if (streamUrl == null || streamUrl.isBlank()) {
+                return null;
+            }
+
+            song.setStreamUrl(streamUrl);
+        }
+
+        return streamUrl;
     }
 
     /**
@@ -726,7 +752,7 @@ public class PlayStream implements SessionListener {
         // proven itself: only now is it written to the Redis cache. URLs are
         // no longer cached at fetch/search time, which used to leave dead
         // (403) URLs in the cache for the next play of the same song.
-        if (!isYtDlpPiped(playing)) {
+        if (!usePipeForCurrent(playing)) {
             Song toCache = playing;
 
             AudioExecutors.supplyIo(() -> {
@@ -756,13 +782,27 @@ public class PlayStream implements SessionListener {
 
             if (!producedAudio) {
                 // FFmpeg reached EOF without writing a single PCM frame: the
-                // direct URL was rejected (typically HTTP 403 on YouTube). That
-                // is not a finished track - retry it with a freshly minted URL
-                // instead of dropping it and reporting "No more songs".
-                LOGGER.warn("Stream for '{}' produced no audio in guild {}; retrying with a fresh URL",
-                        ended.getTitle(), guildId);
+                // direct URL was rejected (typically HTTP 403 on YouTube).
+                // Evict that dead URL and immediately fall back to the yt-dlp
+                // pipe for this track instead of dropping it or replaying the
+                // same rejected URL.
+                boolean switchedToPipe = false;
 
-                handleBrokenTrack(ended);
+                if (canUseYtDlpPipe(ended) && !usePipeForCurrent(ended)) {
+                    pipeFallback = true;
+                    switchedToPipe = true;
+                    // Keep the metadata cache but remember that this track must
+                    // use the yt-dlp pipe; the rejected URL is cleared so it is
+                    // not tried again on the next play.
+                    YoutubeUtils.markCachedSongForPipe(ended);
+                    LOGGER.warn("Direct stream for '{}' produced no audio in guild {}; falling back to yt-dlp pipe",
+                            ended.getTitle(), guildId);
+                } else {
+                    LOGGER.warn("Stream for '{}' produced no audio in guild {}; retrying with a fresh URL",
+                            ended.getTitle(), guildId);
+                }
+
+                handleBrokenTrack(ended, switchedToPipe);
 
                 return null;
             }
@@ -796,6 +836,17 @@ public class PlayStream implements SessionListener {
      * @param song the failing song
      */
     private void handleBrokenTrack(Song song) {
+        handleBrokenTrack(song, false);
+    }
+
+    /**
+     * Same as {@link #handleBrokenTrack(Song)}, optionally retrying right away
+     * (used when switching from a rejected direct URL to the yt-dlp pipe).
+     *
+     * @param song      the failing song
+     * @param immediate true to skip the exponential backoff
+     */
+    private void handleBrokenTrack(Song song, boolean immediate) {
         if (song == null) {
             advance(true);
 
@@ -833,7 +884,7 @@ public class PlayStream implements SessionListener {
                         return null;
                     }
 
-                    if (!isYtDlpPiped(song)) {
+                    if (!usePipeForCurrent(song)) {
                         String fresh = YoutubeUtils.getStreamUrlByUrl(song.getUrl());
 
                         if (fresh == null || fresh.isBlank()) {
@@ -864,7 +915,7 @@ public class PlayStream implements SessionListener {
                 }),
                 // exponential backoff (1s, 2s, 4s): transient yt-dlp/YouTube
                 // failures often clear within a few seconds
-                1L << Math.min(attempt - 1, 3), TimeUnit.SECONDS);
+                immediate ? 0L : (1L << Math.min(attempt - 1, 3)) * 1_000L, TimeUnit.MILLISECONDS);
     }
 
     /**
@@ -961,6 +1012,7 @@ public class PlayStream implements SessionListener {
 
                 handler.stop();
                 current = null;
+                pipeFallback = false;
                 startCurrent(0L);
             } finally {
                 advancing.set(false);
