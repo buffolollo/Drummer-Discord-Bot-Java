@@ -16,7 +16,6 @@ public class Play implements Command {
 
     YoutubeDownloader downloader = new YoutubeDownloader();
 
-    @SuppressWarnings("null")
     @Override
     public void execute(JDA client, MessageReceivedEvent event, String[] args) {
         if (args.length < 1) {

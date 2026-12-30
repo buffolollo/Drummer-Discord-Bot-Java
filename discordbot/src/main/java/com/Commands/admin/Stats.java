@@ -5,6 +5,7 @@ import com.utils.Command;
 import java.lang.management.ManagementFactory;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -34,15 +35,15 @@ public class Stats implements Command {
 
                 // Campo 1: RAM Totale e Usata con percentuale
                 .addField("🖥️ Utilizzo RAM",
-                        String.format("**%d MB** / %d MB (`%d%%`)", usedMb, totalMb, memoryPercentage),
+                        Objects.requireNonNull(String.format("**%d MB** / %d MB (`%d%%`)", usedMb, totalMb, memoryPercentage)),
                         false)
 
                 // Campo 2 e 3: Swap e Virtual Memory affiancati
                 .addField("⚙️ Swap Disponibile",
-                        String.format("**%d MB**", freeSwapMb),
+                        Objects.requireNonNull(String.format("**%d MB**", freeSwapMb)),
                         true)
                 .addField("🗂️ JVM Virtual Memory",
-                        String.format("**%d MB**", committedMb),
+                        Objects.requireNonNull(String.format("**%d MB**", committedMb)),
                         true)
 
                 // Footer con chi ha richiesto le info e orario

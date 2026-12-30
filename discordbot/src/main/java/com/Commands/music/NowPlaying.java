@@ -8,6 +8,7 @@ import com.utils.SongType;
 import com.utils.Utils;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Member;
@@ -63,12 +64,12 @@ public class NowPlaying implements Command {
                 .addField("Requested by", member.getUser().getName(), false);
 
         if (currentSong.getType() != SongType.Types.ATTACHMENT) {
-            embed.addField("Artist", currentSong.getChannelName(), false);
-            embed.addField("Views", String.valueOf(currentSong.getViews()), false);
+            embed.addField("Artist", Objects.requireNonNull(currentSong.getChannelName()), false);
+            embed.addField("Views", Objects.requireNonNull(String.valueOf(currentSong.getViews())), false);
         }
 
         embed.addField("Time", playbackFormatted + " / " + durationFormatted, false);
-        embed.addField("Progress", progressBar.toString(), false);
+        embed.addField("Progress", Objects.requireNonNull(progressBar.toString()), false);
 
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
     }

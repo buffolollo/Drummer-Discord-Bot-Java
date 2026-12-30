@@ -13,7 +13,6 @@ import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import se.michaelthelin.spotify.model_objects.specification.ArtistSimplified;
 import se.michaelthelin.spotify.model_objects.specification.PlaylistTrack;
 import se.michaelthelin.spotify.model_objects.specification.Track;
 
@@ -285,7 +284,7 @@ public class Search {
                 return null;
             }
 
-            if (queue.isAcceptingRequests() && (session == null || !session.isCancelled())) {
+            if (queue != null && queue.isAcceptingRequests() && (session == null || !session.isCancelled())) {
                 Resmessage.send(message, "✅ Playlist added to the queue! (" + playlist.size() + " tracks)");
             }
 
@@ -301,7 +300,7 @@ public class Search {
      */
     private static String spotifySearchQuery(Track track) {
         String artists = String.join(", ",
-                Arrays.stream(track.getArtists()).map(ArtistSimplified::getName).toArray(CharSequence[]::new));
+                Arrays.stream(track.getArtists()).map(artist -> artist.getName()).toArray(CharSequence[]::new));
 
         return track.getName() + " " + artists;
     }

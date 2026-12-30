@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
@@ -115,8 +116,8 @@ public class Help implements Command {
         }
 
         if (command.isAdmin()) {
-            return event.getMember() != null
-                    && event.getMember().hasPermission(Permission.ADMINISTRATOR);
+            var member = event.getMember();
+            return member != null && member.hasPermission(Permission.ADMINISTRATOR);
         }
 
         return true;
@@ -174,7 +175,7 @@ public class Help implements Command {
                 chars = 0;
             }
 
-            embed.addField(name, value, false);
+            embed.addField(Objects.requireNonNull(name), Objects.requireNonNull(value), false);
             fieldCount++;
             chars += name.length() + value.length();
         }
@@ -206,15 +207,15 @@ public class Help implements Command {
         embed.setTitle(Config.BOT_PREFIX + command.getName());
         embed.setColor(COLOR);
         embed.setDescription(descriptionOf(command));
-        embed.addField("📂 Category", categoryTitle(category), false);
+        embed.addField("📂 Category", Objects.requireNonNull(categoryTitle(category)), false);
 
         List<String> aliases = aliasesOf(command);
 
         if (!aliases.isEmpty()) {
-            embed.addField("🔗 Aliases", aliases.stream().map(a -> "`" + a + "`").reduce((a, b) -> a + ", " + b).orElse(""), false);
+            embed.addField("🔗 Aliases", Objects.requireNonNull(aliases.stream().map(a -> "`" + a + "`").reduce((a, b) -> a + ", " + b).orElse("")), false);
         }
 
-        embed.addField("⚙️ Requirements", requirementsOf(command), false);
+        embed.addField("⚙️ Requirements", Objects.requireNonNull(requirementsOf(command)), false);
         embed.setFooter("Use " + Config.BOT_PREFIX + "help to see all commands.", null);
 
         return embed;

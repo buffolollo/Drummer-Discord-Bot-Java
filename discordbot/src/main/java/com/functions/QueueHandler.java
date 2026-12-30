@@ -6,6 +6,7 @@ import com.AudioClasses.Song;
 import com.AudioClasses.SongData;
 import com.utils.SongType;
 import com.utils.Utils;
+import java.util.Objects;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -45,13 +46,13 @@ public class QueueHandler {
                 .setColor(0x006400)
                 .setAuthor("The song was added to the queue", "https://img.icons8.com/color/2x/cd--v3.gif")
                 .setThumbnail(song.getThumbnail())
-                .addField("Name", song.getTitle(), false);
+                .addField("Name", Objects.requireNonNull(song.getTitle()), false);
 
         if (song.getType() == SongType.Types.ATTACHMENT) {
             embed.addField("Attachment", "Yes", false);
         } else {
-            embed.addField("Visual", String.valueOf(song.getViews()), false);
-            embed.addField("Length", Utils.formatDuration(song.getDuration()), false);
+            embed.addField("Visual", Objects.requireNonNull(String.valueOf(song.getViews())), false);
+            embed.addField("Length", Objects.requireNonNull(Utils.formatDuration(song.getDuration())), false);
         }
 
         embed.addField("Requested by", song.getRequested().getUser().getName(), false);

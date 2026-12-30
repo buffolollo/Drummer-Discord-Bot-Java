@@ -92,7 +92,7 @@ public class showRedisCache implements Command {
         return Math.max(1, (size + PAGE_SIZE - 1) / PAGE_SIZE);
     }
 
-    private static MessageEmbed buildPageEmbed(List<SongData> songs, int page, int totalPages) {
+    private static @Nonnull MessageEmbed buildPageEmbed(List<SongData> songs, int page, int totalPages) {
         int start = page * PAGE_SIZE;
         int end = Math.min(start + PAGE_SIZE, songs.size());
 

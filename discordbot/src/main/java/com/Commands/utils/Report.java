@@ -3,6 +3,7 @@ package com.Commands.utils;
 import com.utils.Command;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import net.dv8tion.jda.api.EmbedBuilder;
@@ -54,11 +55,11 @@ public class Report implements Command {
         EmbedBuilder embed = new EmbedBuilder();
         embed.setTitle("🚨 New Error Report");
         embed.setDescription("An error has been reported by a user. Details are as follows:");
-        embed.addField("Reported Error", error, false);
+        embed.addField("Reported Error", Objects.requireNonNull(error), false);
         embed.addField("Reported by", author + " (ID: " + authorId + ")", false);
         embed.addField("Channel", channelName, false);
         embed.addField("Server", serverName, false);
-        embed.addField("Timestamp", java.time.LocalDateTime.now().toString(), false);
+        embed.addField("Timestamp", Objects.requireNonNull(java.time.LocalDateTime.now().toString()), false);
         embed.setColor(0xed2121); // Setting the embed color to red for error
         embed.setFooter("Error reporting system", event.getJDA().getSelfUser().getEffectiveAvatarUrl());
 

@@ -5,9 +5,11 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.annotation.Nonnull;
 import com.AudioClasses.Filter;
 import com.AudioClasses.Queue;
 import com.AudioClasses.Queues;
@@ -214,7 +216,7 @@ public class PlayStream implements SessionListener {
 
         ConnectionListener listener = new ConnectionListener() {
             @Override
-            public void onStatusChange(ConnectionStatus status) {
+            public void onStatusChange(@Nonnull ConnectionStatus status) {
                 // A newer !play or !disconnect owns the guild now: never touch
                 // its listener or connection from this stale attempt.
                 if (session.isCancelled()) {
@@ -240,7 +242,7 @@ public class PlayStream implements SessionListener {
         audioManager.setConnectionListener(listener);
 
         try {
-            audioManager.openAudioConnection(channel);
+            audioManager.openAudioConnection(Objects.requireNonNull(channel));
         } catch (Exception e) {
             LOGGER.error("Failed to open the voice connection in guild {}", guildId, e);
 
@@ -281,23 +283,21 @@ public class PlayStream implements SessionListener {
      *         cannot recover on its own
      */
     private static boolean isConnectionFailure(ConnectionStatus status) {
-        switch (status) {
-            case DISCONNECTED_LOST_PERMISSION:
-            case DISCONNECTED_CHANNEL_DELETED:
-            case DISCONNECTED_REMOVED_FROM_GUILD:
-            case DISCONNECTED_KICKED_FROM_CHANNEL:
-            case DISCONNECTED_REMOVED_DURING_RECONNECT:
-            case DISCONNECTED_AUTHENTICATION_FAILURE:
-            case ERROR_LOST_CONNECTION:
-            case ERROR_CANNOT_RESUME:
-            case ERROR_WEBSOCKET_UNABLE_TO_CONNECT:
-            case ERROR_UNSUPPORTED_ENCRYPTION_MODES:
-            case ERROR_UDP_UNABLE_TO_CONNECT:
-            case ERROR_CONNECTION_TIMEOUT:
-                return true;
-            default:
-                return false;
-        }
+        return switch (status) {
+            case DISCONNECTED_LOST_PERMISSION,
+                 DISCONNECTED_CHANNEL_DELETED,
+                 DISCONNECTED_REMOVED_FROM_GUILD,
+                 DISCONNECTED_KICKED_FROM_CHANNEL,
+                 DISCONNECTED_REMOVED_DURING_RECONNECT,
+                 DISCONNECTED_AUTHENTICATION_FAILURE,
+                 ERROR_LOST_CONNECTION,
+                 ERROR_CANNOT_RESUME,
+                 ERROR_WEBSOCKET_UNABLE_TO_CONNECT,
+                 ERROR_UNSUPPORTED_ENCRYPTION_MODES,
+                 ERROR_UDP_UNABLE_TO_CONNECT,
+                 ERROR_CONNECTION_TIMEOUT -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -312,7 +312,7 @@ public class PlayStream implements SessionListener {
         session.cancel();
         handler.stop();
 
-        Guild guild = jda.getGuildById(guildId);
+        Guild guild = jda.getGuildById(Objects.requireNonNull(guildId));
 
         if (guild != null && guild.getAudioManager().getSendingHandler() == handler) {
             guild.getAudioManager().setSendingHandler(null);
@@ -773,7 +773,7 @@ public class PlayStream implements SessionListener {
                     return;
                 }
 
-                Guild guild = jda.getGuildById(guildId);
+                Guild guild = jda.getGuildById(Objects.requireNonNull(guildId));
 
                 if (guild == null || guild.getAudioManager().getConnectedChannel() == null) {
                     return;

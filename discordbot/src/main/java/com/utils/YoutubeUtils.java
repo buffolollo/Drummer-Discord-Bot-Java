@@ -74,7 +74,9 @@ public class YoutubeUtils {
                     return cachedSongData;
                 }
 
-                currentJedis.del("youtube:" + videoId);
+                if (currentJedis != null) {
+                    currentJedis.del("youtube:" + videoId);
+                }
                 logger.info("IP changed or stream expired. Invalidated cache for " + videoId);
             }
         } catch (Exception e) {

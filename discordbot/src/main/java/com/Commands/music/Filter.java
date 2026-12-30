@@ -8,9 +8,9 @@ import com.utils.Command;
 import com.utils.Filters;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -32,7 +32,7 @@ public class Filter implements Command {
             embed.setColor(0x5865F2);
 
             List<com.AudioClasses.Filter> sortedFilters = new ArrayList<>(filters.values());
-            sortedFilters.sort(Comparator.comparing(com.AudioClasses.Filter::getName));
+            sortedFilters.sort((a, b) -> a.getName().compareTo(b.getName()));
 
             com.AudioClasses.Filter active = getActiveFilter(queue);
 
@@ -73,14 +73,14 @@ public class Filter implements Command {
                     + "> `!filter help <name>` to get filter-specific help\n"
                     + "> `!filter off` to reset filters");
 
-            embed.addField("🎧 Currently Active", describeFilter(active), false);
+            embed.addField("🎧 Currently Active", Objects.requireNonNull(describeFilter(active)), false);
 
             if (parametricFilters.length() > 0) {
-                embed.addField("🎚️ Adjustable Filters (Value Required)", parametricFilters.toString().trim(), false);
+                embed.addField("🎚️ Adjustable Filters (Value Required)", Objects.requireNonNull(parametricFilters.toString().trim()), false);
             }
 
             if (staticFilters.length() > 0) {
-                embed.addField("✨ Presets & Effects (No Value Required)", staticFilters.toString().trim(), false);
+                embed.addField("✨ Presets & Effects (No Value Required)", Objects.requireNonNull(staticFilters.toString().trim()), false);
             }
 
             embed.setFooter("Total filters: " + filters.size(), null);
